@@ -1,6 +1,7 @@
 import { net } from 'electron'
 import { parse } from 'yaml'
 import {
+  APP_UPDATE_REPO,
   getUpdateManifestNamesForPlatform,
   WINDOWS_ARM64_UPDATE_CHANNEL
 } from '../../../shared/updater/release-channel'
@@ -11,7 +12,7 @@ import { raceWithAbort } from './updater-release-delay'
 
 const inFlightAssetHeads = new Map<string, Promise<ReleaseReadiness>>()
 
-const RELEASES_DOWNLOAD_BASE = 'https://github.com/stablyai/orca/releases/download'
+const RELEASES_DOWNLOAD_BASE = `https://github.com/${APP_UPDATE_REPO}/releases/download`
 export const FETCH_TIMEOUT_MS = 5000
 
 export function getReleaseDownloadUrl(tag: string): string {
