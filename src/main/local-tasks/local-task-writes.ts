@@ -153,23 +153,42 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 // Per-task mutex: an exclusive-create (`wx`) lock file next to the task. open(O_EXCL) is atomic on local
 // filesystems, so exactly one caller holds it; read-modify-write (and thus claim) runs inside it.
-// ponytail: stale-lock cleanup (30s) can race two waiters; use a PID/lease check if crashes mid-write matter.
+// The lock holds its owner's pid; only a dead owner (or an unreadable lock past LOCK_STALE_MS) is broken.
+// shortcut: two waiters can still both break one dead lock; add a rename-based takeover if that bites.
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error instanceof Error && 'code' in error && error.code === 'EPERM'
+  }
+}
+
+async function isLockAbandoned(lockPath: string): Promise<boolean> {
+  const pid = Number(await readFile(lockPath, 'utf8').catch(() => ''))
+  if (Number.isInteger(pid) && pid > 0) {
+    return !isProcessAlive(pid)
+  }
+  const age = await stat(lockPath).then(
+    (s) => Date.now() - s.mtimeMs,
+    () => 0
+  )
+  return age > LOCK_STALE_MS
+}
+
 async function withTaskLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
   const lockPath = join(getLocalTasksFolder(), `.${id}.lock`)
   const deadline = Date.now() + LOCK_WAIT_MS
   for (;;) {
     try {
-      await (await open(lockPath, 'wx')).close()
+      const handle = await open(lockPath, 'wx')
+      await handle.writeFile(String(process.pid)).finally(() => handle.close())
       break
     } catch (error) {
       if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) {
         throw error
       }
-      const age = await stat(lockPath).then(
-        (s) => Date.now() - s.mtimeMs,
-        () => 0
-      )
-      if (age > LOCK_STALE_MS) {
+      if (await isLockAbandoned(lockPath)) {
         await unlink(lockPath).catch(() => {})
       } else if (Date.now() > deadline) {
         throw new Error(`Timed out waiting for lock on task ${id}`)
