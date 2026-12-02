@@ -1,0 +1,39 @@
+name: Fork Release Retry
+
+# Re-run a failed Fork Release once; open an issue if the retry fails too.
+
+on:
+  workflow_run:
+    workflows: ['Fork Release']
+    types: [completed]
+
+permissions:
+  actions: write
+  issues: write
+
+jobs:
+  retry:
+    if: github.repository == 'Mambattu/orca' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      TAG: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Re-run failed jobs once
+        if: env.ATTEMPT == '1'
+        run: gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
+
+      - name: Open an issue when the retry failed
+        if: env.ATTEMPT != '1'
+        run: |
+          set -euo pipefail
+          title="Fork Release failed for $TAG"
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number -q '.[0].number' | grep -q .; then
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+            --body "Fork Release failed on attempt $ATTEMPT: $RUN_URL. It was re-run once and not retried again."
