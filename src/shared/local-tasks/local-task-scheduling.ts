@@ -24,7 +24,7 @@ export function computeLocalTaskReadiness(
   return tasks.map((task): LocalTaskReadiness => {
     // A claim past its lease is treated as abandoned (the agent died).
     const claimedAt = task.claimedAt ? Date.parse(task.claimedAt) : Number.NaN
-    const leaseExpired = Number.isFinite(claimedAt) && now - claimedAt > leaseMs
+    const leaseExpired = !Number.isFinite(claimedAt) || now - claimedAt > leaseMs
     // A crashed agent leaves its task 'working'; with an expired lease it is claimable again.
     const abandoned = task.statusCategory === 'in-progress' && !!task.claimedBy && leaseExpired
     if (task.statusCategory !== 'todo' && !abandoned) {
