@@ -50,6 +50,11 @@ describe('local task writes', () => {
     expect(readdirSync(dir).filter((n) => n.endsWith('.tmp'))).toEqual([])
   })
 
+  it('a title containing a comment marker reads back unchanged', async () => {
+    const task = await createLocalTask({ title: 'Fix C # sharp', id: 'csharp' })
+    expect(task.title).toBe('Fix C # sharp')
+  })
+
   it('update changes only targeted lines and preserves the rest byte-for-byte', async () => {
     write('t1', UNKNOWN)
     await updateLocalTask('t1', { status: 'working', priority: 1 })
