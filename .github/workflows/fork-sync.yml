@@ -1,6 +1,6 @@
 name: Fork Sync
 
-# Rebase release onto each new upstream stable tag and cut the matching fork release.
+# Carry main's commits onto each new upstream stable tag on sync/<tag> and open a PR into main.
 
 on:
   schedule:
@@ -24,7 +24,7 @@ jobs:
       issues: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      BRANCH: release
+      BRANCH: main
     steps:
       # Upstream workflows assume stablyai runners and secrets; only fork-* may run here.
       - name: Disable upstream workflows
@@ -50,6 +50,10 @@ jobs:
             echo "Up to date with $new."
             echo "skip=true" >>"$GITHUB_OUTPUT"; exit 0
           fi
+          if gh pr list --repo "$GITHUB_REPOSITORY" --head "sync/$new" --state open --json number -q '.[0].number' | grep -q .; then
+            echo "Sync PR for $new is open."
+            echo "skip=true" >>"$GITHUB_OUTPUT"; exit 0
+          fi
           { echo "new=$new"; echo "old=$old"; echo "skip=false"; } >>"$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v6
@@ -60,7 +64,7 @@ jobs:
           filter: blob:none
           token: ${{ secrets.SYNC_TOKEN }}
 
-      - name: Rebase onto upstream ${{ steps.tags.outputs.new }}
+      - name: Carry commits onto upstream ${{ steps.tags.outputs.new }}
         id: rebase
         if: steps.tags.outputs.skip == 'false'
         env:
@@ -76,13 +80,14 @@ jobs:
             echo "::error::$OLD (latest published fork release) is not an ancestor of $BRANCH; publish a release for the current base before syncing to $NEW."
             exit 1
           fi
-          before="$(git rev-parse HEAD)"
-          echo "before=$before" >>"$GITHUB_OUTPUT"
-          git log --format='%h %s' "refs/upstream/$OLD..HEAD" > carry-before.txt
+          # First-parent chain skips the synthetic merge commits' second parents.
+          mapfile -t carry < <(git rev-list --first-parent --no-merges --reverse "refs/upstream/$OLD..HEAD")
+          git log --format='%h %s' --first-parent --no-merges "refs/upstream/$OLD..HEAD" > carry-before.txt
+          git checkout -q -B "sync/$NEW" "refs/upstream/$NEW"
           # Ported patches that upstream has since shipped become empty and are dropped.
-          if ! git rebase --empty=drop --onto "refs/upstream/$NEW" "refs/upstream/$OLD" "$BRANCH" > rebase.log 2>&1; then
+          if ! git cherry-pick --empty=drop "${carry[@]}" > rebase.log 2>&1; then
             git diff --name-only --diff-filter=U > conflicts.txt || true
-            git rebase --abort
+            git cherry-pick --abort
             echo "conflict=true" >>"$GITHUB_OUTPUT"
             exit 0
           fi
@@ -116,14 +121,17 @@ jobs:
           fi
           exit 1
 
-      - name: Push branch and tag
+      - name: Push sync branch and open a PR
         if: steps.rebase.outputs.conflict == 'false'
         env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
           NEW: ${{ steps.tags.outputs.new }}
-          BEFORE: ${{ steps.rebase.outputs.before }}
         run: |
           set -euo pipefail
-          echo "Carried onto $NEW:"; cat carry-after.txt
-          git tag -a "$NEW" -m "$NEW"
-          git push --force-with-lease="$BRANCH:$BEFORE" origin "HEAD:refs/heads/$BRANCH"
-          git push origin "refs/tags/$NEW"
+          git push --force origin "HEAD:refs/heads/sync/$NEW"
+          {
+            echo "Fork commits carried onto upstream \`$NEW\`. Approving this PR lands it on \`$BRANCH\` as a merge commit and tags \`$NEW\`, which starts the release."
+            echo; echo '```'; cat carry-after.txt; echo '```'
+          } > pr.md
+          gh pr create --repo "$GITHUB_REPOSITORY" --base "$BRANCH" --head "sync/$NEW" \
+            --title "Sync to upstream $NEW" --body-file pr.md

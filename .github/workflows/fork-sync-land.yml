@@ -1,0 +1,48 @@
+name: Fork Sync Land
+
+# An approved sync PR lands on main as a synthetic merge, so main only moves forward, and is tagged to start the release.
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-sync
+  cancel-in-progress: false
+
+jobs:
+  land:
+    if: >-
+      github.repository == 'Mambattu/orca'
+      && github.event.review.state == 'approved'
+      && github.event.pull_request.base.ref == 'main'
+      && startsWith(github.event.pull_request.head.ref, 'sync/v')
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          token: ${{ secrets.SYNC_TOKEN }}
+
+      - name: Merge and tag
+        run: |
+          set -euo pipefail
+          tag="${HEAD_REF#sync/}"
+          git fetch origin "$HEAD_REF"
+          [[ "$(git rev-parse FETCH_HEAD)" == "$HEAD_SHA" ]] || { echo "::error::$HEAD_REF moved after approval"; exit 1; }
+          git config user.name "Mambattu"
+          git config user.email "mambattu@protonmail.com"
+          # Sync branch is the first parent so sync's first-parent walk follows it.
+          merge="$(git commit-tree "$HEAD_SHA^{tree}" -p "$HEAD_SHA" -p HEAD -m "Sync to upstream $tag")"
+          git tag -a "$tag" -m "$tag" "$merge"
+          git push --atomic origin "$merge:refs/heads/main" "refs/tags/$tag"
