@@ -62,6 +62,16 @@ jobs:
             echo "sha=$(git rev-parse HEAD)"
           } >>"$GITHUB_OUTPUT"
 
+      - name: Create release branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ steps.tag.outputs.sha }}
+        run: |
+          set -euo pipefail
+          branch="release/${TAG%%-rc.*}"
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" >/dev/null 2>&1 \
+            || gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$SHA" >/dev/null
+
       - name: Create draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -75,7 +85,7 @@ jobs:
           fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --prerelease="$PRERELEASE" --title "$TAG" \
-            --notes "Fork build of [stablyai/orca ${TAG}](https://github.com/stablyai/orca/releases/tag/${TAG}) with patches from \`release\`. Report problems at https://github.com/Mambattu/orca/issues (not upstream)."
+            --notes "Fork build of [stablyai/orca ${TAG}](https://github.com/stablyai/orca/releases/tag/${TAG}) with patches from \`main\`. Report problems at https://github.com/Mambattu/orca/issues (not upstream)."
 
   # MARK: Server template
   orcad-template:
