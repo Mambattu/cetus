@@ -68,7 +68,7 @@ jobs:
           SHA: ${{ steps.tag.outputs.sha }}
         run: |
           set -euo pipefail
-          branch="release/${TAG%%-rc.*}"
+          branch="releases/${TAG%%-rc.*}"
           gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" >/dev/null 2>&1 \
             || gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$SHA" >/dev/null
 
