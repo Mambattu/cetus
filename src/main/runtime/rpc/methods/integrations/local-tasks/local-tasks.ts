@@ -21,36 +21,42 @@ export const LOCAL_TASK_METHODS = [
   defineMethod({
     name: 'localTasks.list',
     permission: 'workspace',
+    share: 'not-shared',
     params: null,
     handler: async () => listLocalTasks()
   }),
   defineMethod({
     name: 'localTasks.create',
     permission: 'workspace',
+    share: 'not-shared',
     params: CreateLocalTask,
     handler: async (params) => createLocalTask(params)
   }),
   defineMethod({
     name: 'localTasks.update',
     permission: 'workspace',
+    share: 'not-shared',
     params: UpdateLocalTask,
     handler: async (params) => updateLocalTask(params.id, params.patch)
   }),
   defineMethod({
     name: 'localTasks.claim',
     permission: 'workspace',
+    share: 'not-shared',
     params: ClaimLocalTask,
     handler: async (params) => claimLocalTask(params.id, params.claimer)
   }),
   defineMethod({
     name: 'localTasks.release',
     permission: 'workspace',
+    share: 'not-shared',
     params: ReleaseLocalTask,
     handler: async (params) => releaseLocalTask(params.id, params.claimer)
   }),
   defineMethod({
     name: 'localTasks.renew',
     permission: 'workspace',
+    share: 'not-shared',
     params: RenewLocalTask,
     handler: async (params) => renewLocalTask(params.id, params.claimer)
   })
