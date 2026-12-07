@@ -39,7 +39,10 @@ export function useRemoteFileBrowserListing(
           : targetId
             ? await window.api.ssh.browseDir({ targetId, dirPath })
             : await browseRuntimeServerDirectory(
-                requireRuntimeEnvironmentId(runtimeEnvironmentId),
+                {
+                  kind: 'environment',
+                  environmentId: requireRuntimeEnvironmentId(runtimeEnvironmentId)
+                },
                 dirPath
               )
       listingCacheRef.current.set(result.resolvedPath, result)
