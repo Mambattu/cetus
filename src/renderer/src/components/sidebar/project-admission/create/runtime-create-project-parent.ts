@@ -21,7 +21,7 @@ export async function getRuntimeDefaultCreateProjectParent(
       throw error
     }
     // Older hosts can't read their settings for us; keep their previous <home>/orca/projects suggestion.
-    const home = await browseRuntimeServerDirectory(environmentId, '~')
+    const home = await browseRuntimeServerDirectory({ kind: 'environment', environmentId }, '~')
     return getDefaultCreateProjectParent(home.resolvedPath)
   }
 }

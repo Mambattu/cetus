@@ -214,7 +214,7 @@ async function runtimeServerFolderMissingFlavor(
     return null
   }
   try {
-    await browseRuntimeServerDirectory(environmentId, cwd)
+    await browseRuntimeServerDirectory({ kind: 'environment', environmentId }, cwd)
     return null
   } catch (error) {
     if (!isDefiniteMissingPathError(error)) {
@@ -241,7 +241,9 @@ function runtimeServerPathFlavor(environmentId: string): Promise<FilesystemPathF
   const key = `${environmentId}:${getRuntimeEnvironmentRevision(environmentId) ?? ''}`
   let flavor = runtimeServerPathFlavors.get(key)
   if (!flavor) {
-    flavor = browseRuntimeServerDirectory(environmentId, '~').then((listing) => listing.pathFlavor)
+    flavor = browseRuntimeServerDirectory({ kind: 'environment', environmentId }, '~').then(
+      (listing) => listing.pathFlavor
+    )
     // A failed probe must not pin its verdict; the next resume asks again.
     flavor.catch(() => runtimeServerPathFlavors.delete(key))
     runtimeServerPathFlavors.set(key, flavor)

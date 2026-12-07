@@ -109,7 +109,12 @@ export async function pickDefaultWslHostFolder(
   const linuxPath = await pickWslHostFolder(access, {
     // The host is connected by now; if the read still fails, the picker opens at the root.
     readHome: async () =>
-      (await browseRuntimeServerDirectory(host.environmentId, '~')).resolvedPath,
+      (
+        await browseRuntimeServerDirectory(
+          { kind: 'environment', environmentId: host.environmentId },
+          '~'
+        )
+      ).resolvedPath,
     pickDirectory: (args) => window.api.shell.pickDirectory(args),
     onWindowsDriveRefusal: (refusal) => {
       if (host.source === 'runtime-default' && refusal.windowsPath) {

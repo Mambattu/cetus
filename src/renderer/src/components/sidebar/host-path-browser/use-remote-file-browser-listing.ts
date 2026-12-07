@@ -39,7 +39,10 @@ export function useRemoteFileBrowserListing(
           : targetId
             ? await window.api.ssh.browseDir({ targetId, dirPath })
             : await browseRuntimeServerDirectory(
-                requireRuntimeEnvironmentId(runtimeEnvironmentId),
+                {
+                  kind: 'environment',
+                  environmentId: requireRuntimeEnvironmentId(runtimeEnvironmentId)
+                },
                 dirPath,
                 // Why: every listing here follows the user opening, navigating or typing in the
                 // picker, often for a host that owns no focused workspace (#63243). It never polls.

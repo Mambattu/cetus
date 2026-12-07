@@ -34,7 +34,7 @@ describe('host folder browser listings', () => {
   })
 
   it('leaves other directory reads to the gesture rule, so they never force a wake', async () => {
-    await browseRuntimeServerDirectory('wsl-env', '~')
+    await browseRuntimeServerDirectory({ kind: 'environment', environmentId: 'wsl-env' }, '~')
 
     expect(rpc.calls).toEqual([{ method: 'files.browseServerDir', options: { timeoutMs: 15_000 } }])
   })
