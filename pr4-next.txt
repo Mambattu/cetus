@@ -1,0 +1,237 @@
+$ orca local-tasks claim fix-date-parser --as agent-1 --json
+{
+  "id": "3fc05fe4-c033-48f0-8c6a-194c2d4cf3fe",
+  "ok": true,
+  "result": {
+    "id": "fix-date-parser",
+    "title": "Fix date parser edge case",
+    "status": "working",
+    "statusCategory": "in-progress",
+    "labels": [],
+    "url": null,
+    "dependsOn": [],
+    "priority": 2,
+    "claimedBy": "agent-1",
+    "claimedAt": "2026-12-07T21:28:30.473Z",
+    "blockedReason": null,
+    "updatedAt": "2026-12-07",
+    "filePath": "/tmp/orca-proof/tasks/fix-date-parser.md",
+    "fields": {
+      "title": "Fix date parser edge case",
+      "status": "working",
+      "priority": "2",
+      "claimed_by": "agent-1",
+      "claimed_at": "2026-12-07T21:28:30.473Z",
+      "updated": "2026-12-07"
+    }
+  },
+  "_meta": {
+    "runtimeId": "aa6bece6-9c9d-4877-a7f5-d35bde8cfdce"
+  }
+}
+
+$ orca local-tasks next --json
+{
+  "id": "a24a5840-2256-46cc-9eb8-6f247807cfc9",
+  "ok": true,
+  "result": {
+    "tasks": [
+      {
+        "id": "add-retry-upload",
+        "title": "Add retry to upload",
+        "status": "queued",
+        "statusCategory": "todo",
+        "labels": [],
+        "url": null,
+        "dependsOn": [],
+        "priority": 1,
+        "claimedBy": null,
+        "claimedAt": null,
+        "blockedReason": null,
+        "updatedAt": "2026-12-07T21:26:07.188Z",
+        "filePath": "/tmp/orca-proof/tasks/add-retry-upload.md",
+        "fields": {
+          "title": "Add retry to upload",
+          "status": "queued",
+          "priority": "1"
+        }
+      }
+    ]
+  },
+  "_meta": {
+    "runtimeId": "aa6bece6-9c9d-4877-a7f5-d35bde8cfdce"
+  }
+}
+
+$ orca local-tasks list --json
+{
+  "id": "f53acbc2-d1b7-40c7-8ec2-6855c4fe1891",
+  "ok": true,
+  "result": {
+    "folder": "/tmp/orca-proof/tasks",
+    "tasks": [
+      {
+        "id": "add-retry-upload",
+        "title": "Add retry to upload",
+        "status": "queued",
+        "statusCategory": "todo",
+        "labels": [],
+        "url": null,
+        "dependsOn": [],
+        "priority": 1,
+        "claimedBy": null,
+        "claimedAt": null,
+        "blockedReason": null,
+        "updatedAt": "2026-12-07T21:26:07.188Z",
+        "filePath": "/tmp/orca-proof/tasks/add-retry-upload.md",
+        "fields": {
+          "title": "Add retry to upload",
+          "status": "queued",
+          "priority": "1"
+        },
+        "readiness": {
+          "id": "add-retry-upload",
+          "state": "ready"
+        }
+      },
+      {
+        "id": "cleanup-logs",
+        "title": "Clean up old logs",
+        "status": "done",
+        "statusCategory": "done",
+        "labels": [],
+        "url": null,
+        "dependsOn": [],
+        "priority": 4,
+        "claimedBy": null,
+        "claimedAt": null,
+        "blockedReason": null,
+        "updatedAt": "2026-12-07T21:26:07.188Z",
+        "filePath": "/tmp/orca-proof/tasks/cleanup-logs.md",
+        "fields": {
+          "title": "Clean up old logs",
+          "status": "done",
+          "priority": "4"
+        },
+        "readiness": {
+          "id": "cleanup-logs",
+          "state": "inactive"
+        }
+      },
+      {
+        "id": "fix-date-parser",
+        "title": "Fix date parser edge case",
+        "status": "working",
+        "statusCategory": "in-progress",
+        "labels": [],
+        "url": null,
+        "dependsOn": [],
+        "priority": 2,
+        "claimedBy": "agent-1",
+        "claimedAt": "2026-12-07T21:28:30.473Z",
+        "blockedReason": null,
+        "updatedAt": "2026-12-07",
+        "filePath": "/tmp/orca-proof/tasks/fix-date-parser.md",
+        "fields": {
+          "title": "Fix date parser edge case",
+          "status": "working",
+          "priority": "2",
+          "claimed_by": "agent-1",
+          "claimed_at": "2026-12-07T21:28:30.473Z",
+          "updated": "2026-12-07"
+        },
+        "readiness": {
+          "id": "fix-date-parser",
+          "state": "claimed",
+          "by": "agent-1"
+        }
+      },
+      {
+        "id": "migrate-config",
+        "title": "Migrate config loader",
+        "status": "queued",
+        "statusCategory": "todo",
+        "labels": [],
+        "url": null,
+        "dependsOn": [
+          "missing-task"
+        ],
+        "priority": 3,
+        "claimedBy": null,
+        "claimedAt": null,
+        "blockedReason": null,
+        "updatedAt": "2026-12-07T21:26:07.188Z",
+        "filePath": "/tmp/orca-proof/tasks/migrate-config.md",
+        "fields": {
+          "title": "Migrate config loader",
+          "status": "queued",
+          "priority": "3",
+          "depends_on": "[missing-task]"
+        },
+        "readiness": {
+          "id": "migrate-config",
+          "state": "flagged",
+          "reason": "missing dependency missing-task"
+        }
+      },
+      {
+        "id": "tune-cache",
+        "title": "Tune cache size",
+        "status": "queued",
+        "statusCategory": "todo",
+        "labels": [],
+        "url": null,
+        "dependsOn": [],
+        "priority": 3,
+        "claimedBy": null,
+        "claimedAt": null,
+        "blockedReason": null,
+        "updatedAt": "2026-12-07T21:26:07.188Z",
+        "filePath": "/tmp/orca-proof/tasks/tune-cache.md",
+        "fields": {
+          "title": "Tune cache size",
+          "status": "queued",
+          "priority": "3"
+        },
+        "readiness": {
+          "id": "tune-cache",
+          "state": "ready"
+        }
+      },
+      {
+        "id": "write-upload-docs",
+        "title": "Write upload retry docs",
+        "status": "queued",
+        "statusCategory": "todo",
+        "labels": [],
+        "url": null,
+        "dependsOn": [
+          "add-retry-upload"
+        ],
+        "priority": 2,
+        "claimedBy": null,
+        "claimedAt": null,
+        "blockedReason": null,
+        "updatedAt": "2026-12-07T21:26:07.188Z",
+        "filePath": "/tmp/orca-proof/tasks/write-upload-docs.md",
+        "fields": {
+          "title": "Write upload retry docs",
+          "status": "queued",
+          "priority": "2",
+          "depends_on": "[add-retry-upload]"
+        },
+        "readiness": {
+          "id": "write-upload-docs",
+          "state": "waiting",
+          "on": [
+            "add-retry-upload"
+          ]
+        }
+      }
+    ]
+  },
+  "_meta": {
+    "runtimeId": "aa6bece6-9c9d-4877-a7f5-d35bde8cfdce"
+  }
+}
+
