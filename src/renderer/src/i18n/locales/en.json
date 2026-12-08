@@ -2276,6 +2276,11 @@
       "teamDisabled": "Disabled by your team",
       "teamRequired": "Required by your team"
     },
+    "releaseCandidates": {
+      "title": "Release candidates",
+      "description": "Get early builds before they ship to everyone. They may be less stable.",
+      "teamLocked": "Set by your team"
+    },
     "cloudConsole": {
       "manageInBrowser": "Manage in browser",
       "openFailed": "Couldn’t open the browser. Try again.",

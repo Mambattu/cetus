@@ -9,6 +9,7 @@ import { GeneralRemoteServerUpdates } from './GeneralRemoteServerUpdates'
 import { ReleaseChannelSection } from './ReleaseChannelSection'
 import { UpdateDelaySetting } from './UpdateDelaySetting'
 import { AutomaticUpdatesSetting } from './AutomaticUpdatesSetting'
+import { ReleaseCandidatesSetting } from './ReleaseCandidatesSetting'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useNow } from '@/lib/window-activity/use-now'
 import {
@@ -158,6 +159,7 @@ export function GeneralUpdateSettingsSection({
       </SearchableSetting>
       {isWebClientLocation() ? null : <AutomaticUpdatesSetting appVersion={appVersion} />}
       {showUpdateDelay ? <UpdateDelaySetting /> : null}
+      {isWebClientLocation() ? null : <ReleaseCandidatesSetting />}
       {channelSwitcherRevealed ? <ReleaseChannelSection /> : null}
       <GeneralRemoteServerUpdates />
     </SettingsGroup>
