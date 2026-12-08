@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="cetus-title">
+  <title id="cetus-title">Cetus</title>
+  <rect id="bg" width="1024" height="1024" fill="#111111"/>
+  <g id="mark">
+    <g fill="none" stroke="#7FC8EE" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M172 580 L442 400 L732 560 L442 730 Z"/>
+      <path d="M852 410 L732 560 L852 700"/>
+    </g>
+    <g fill="#7FC8EE">
+      <circle cx="442" cy="400" r="58"/>
+      <circle cx="732" cy="560" r="58"/>
+      <circle cx="442" cy="730" r="58"/>
+      <circle cx="852" cy="410" r="50"/>
+      <circle cx="852" cy="700" r="50"/>
+    </g>
+    <circle cx="172" cy="580" r="78" fill="#F5C96A"/>
+  </g>
+</svg>
