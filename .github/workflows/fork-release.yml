@@ -62,16 +62,6 @@ jobs:
             echo "sha=$(git rev-parse HEAD)"
           } >>"$GITHUB_OUTPUT"
 
-      - name: Create release branch
-        env:
-          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
-          SHA: ${{ steps.tag.outputs.sha }}
-        run: |
-          set -euo pipefail
-          branch="releases/${TAG%%-rc.*}"
-          gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" >/dev/null 2>&1 \
-            || gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$SHA" >/dev/null
-
       - name: Create draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
