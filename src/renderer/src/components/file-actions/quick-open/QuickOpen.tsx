@@ -309,7 +309,7 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
             disabled={opening}
             onSelectSymbol={handleSelectSymbol}
           />
-        ) : loading && !absoluteQuery ? (
+        ) : (absoluteQuery ? folderListing.loading && filtered.length === 0 : loading) ? (
           <div className="py-6 text-center text-sm text-muted-foreground">
             {t('auto.components.QuickOpen.722a21e1a8', 'Loading files...')}
           </div>
@@ -329,9 +329,11 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
             )
           })()
         ) : filtered.length === 0 ? (
-          <CommandEmpty>
-            {t('auto.components.QuickOpen.74e2e1b3e4', 'No matching files.')}
-          </CommandEmpty>
+          absoluteQuery && folderListing.error ? null : (
+            <CommandEmpty>
+              {t('auto.components.QuickOpen.74e2e1b3e4', 'No matching files.')}
+            </CommandEmpty>
+          )
         ) : (
           filtered.map((item) => {
             const { directory, filename } = splitTrailingSegment(item.path)

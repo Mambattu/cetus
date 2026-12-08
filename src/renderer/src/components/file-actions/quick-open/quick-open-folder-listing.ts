@@ -121,11 +121,13 @@ export function useQuickOpenFolderListing(
     if (!split || key === null) {
       return IDLE
     }
+    // A typed file name keeps its single row; a bare folder must not show as an openable file.
+    const pending = split.segment ? null : []
     if (!current) {
-      return { ...IDLE, loading: true }
+      return { ...IDLE, rows: pending, loading: true }
     }
     if (!entries || !visible || !prepared) {
-      return { ...IDLE, error: current.error }
+      return { ...IDLE, rows: pending, error: current.error }
     }
     if (entries.some((entry) => entry.name === segment && !entry.isDirectory)) {
       return IDLE
