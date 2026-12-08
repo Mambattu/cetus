@@ -2,7 +2,7 @@ import { useQuickOpenInteraction } from './use-quick-open-interaction'
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '@/store'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
-import { FileTypeIcon } from '@/components/icons/FileTypeIcon'
+import { FileTypeIcon, FolderIcon } from '@/components/icons/FileTypeIcon'
 import {
   CommandDialog,
   CommandInput,
@@ -18,6 +18,7 @@ import {
   parseQuickOpenQueryTarget,
   isQuickOpenAbsolutePath
 } from '../../../../../shared/quick-open/quick-open-query-target'
+import { useQuickOpenFolderListing } from './quick-open-folder-listing'
 import { openQuickOpenFile } from './quick-open-file-navigation'
 import { rankQuickOpenFilesWithHistory } from './quick-open-history-ranking'
 import { useQuickOpenHistory } from '@/lib/files/search/quick-open-file-history'
@@ -80,6 +81,13 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
     recentPaths: history
   })
 
+  const folderListing = useQuickOpenFolderListing(
+    visible && absoluteQuery,
+    activeWorktreeId,
+    worktreePath,
+    parsedTarget.pathQuery
+  )
+
   // Restore the opening surface because Radix trigger restoration is suppressed.
   const { captureReturnFocus, skipReturnFocus } = useModalReturnFocus(visible)
 
@@ -99,14 +107,31 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
   )
   const filtered = useMemo(() => {
     if (absoluteQuery) {
-      return [{ path: parsedTarget.pathQuery, score: 0 }]
+      return folderListing.rows ?? [{ path: parsedTarget.pathQuery, isDirectory: false }]
     }
-    return rankQuickOpenFilesWithHistory(effectiveTarget.pathQuery, files, history)
-  }, [absoluteQuery, parsedTarget.pathQuery, effectiveTarget.pathQuery, files, history])
+    return rankQuickOpenFilesWithHistory(effectiveTarget.pathQuery, files, history).map((item) => ({
+      path: item.path,
+      isDirectory: false
+    }))
+  }, [
+    absoluteQuery,
+    folderListing.rows,
+    parsedTarget.pathQuery,
+    effectiveTarget.pathQuery,
+    files,
+    history
+  ])
 
   const handleSelect = useCallback(
     async (selectedPath: string) => {
       if (!activeWorktreeId || !worktreePath || opening) {
+        return
+      }
+      if (filtered.find((item) => item.path === selectedPath)?.isDirectory) {
+        invalidate()
+        setQuery(selectedPath)
+        setSelectedPath('')
+        setOpenError(null)
         return
       }
       const interaction = begin()
@@ -136,8 +161,10 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
       worktreePath,
       effectiveTarget,
       deferredQuery,
+      filtered,
       opening,
       begin,
+      invalidate,
       closeModal,
       skipReturnFocus
     ]
@@ -200,6 +227,11 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
             {openError}
           </div>
         ) : null}
+        {absoluteQuery && folderListing.error ? (
+          <div role="alert" className="px-3 py-2 text-xs text-destructive">
+            {folderListing.error}
+          </div>
+        ) : null}
         {loading && !absoluteQuery ? (
           <div className="py-6 text-center text-sm text-muted-foreground">
             {t('auto.components.QuickOpen.722a21e1a8', 'Loading files...')}
@@ -241,10 +273,18 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
                 {/* Use an inner tooltip trigger: cmdk overwrites CommandItem’s onPointerMove after spreading props. */}
                 <FilePathCursorTooltip path={item.path}>
                   <div className="flex w-full min-w-0 items-center gap-2 px-3 py-1">
-                    <FileTypeIcon
-                      filePath={item.path}
-                      className="size-3.5 shrink-0 text-muted-foreground"
-                    />
+                    {item.isDirectory ? (
+                      <FolderIcon
+                        folderPath={item.path}
+                        open={false}
+                        className="size-3.5 shrink-0 text-muted-foreground"
+                      />
+                    ) : (
+                      <FileTypeIcon
+                        filePath={item.path}
+                        className="size-3.5 shrink-0 text-muted-foreground"
+                      />
+                    )}
                     {/* Let the directory shrink before the filename. */}
                     <span className="min-w-0 max-w-full shrink-0 truncate text-foreground">
                       {filename}
@@ -258,7 +298,7 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
             )
           })
         )}
-        {truncated && !loading && !loadError ? (
+        {(absoluteQuery ? folderListing.truncated : truncated && !loading && !loadError) ? (
           <div className="px-3 py-2 text-center text-xs text-muted-foreground">
             {t(
               'quickOpen.moreMatchesAvailable',

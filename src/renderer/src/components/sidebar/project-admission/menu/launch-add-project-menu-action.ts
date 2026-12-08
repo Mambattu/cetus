@@ -62,7 +62,12 @@ export async function launchAddProjectMenuAction({
       let windowsDriveRefusal: WslHostWindowsDriveRefusal | null = null
       const linuxPath = await pickWslHostFolder(wslAccess, {
         readHome: async () =>
-          (await browseRuntimeServerDirectory(parsedHost.environmentId, '~')).resolvedPath,
+          (
+            await browseRuntimeServerDirectory(
+              { kind: 'environment', environmentId: parsedHost.environmentId },
+              '~'
+            )
+          ).resolvedPath,
         pickDirectory: (args) => window.api.shell.pickDirectory(args),
         onWindowsDriveRefusal: (refusal) => {
           windowsDriveRefusal = refusal
