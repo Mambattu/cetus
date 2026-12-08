@@ -2,9 +2,12 @@ import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { getOrcaCloudTeamCapabilities } from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
+import { getVersionChannel } from '../../../../../shared/updater/release-channel'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 
-export function ReleaseCandidatesSetting(): React.JSX.Element {
+export function ReleaseCandidatesSetting({
+  appVersion = null
+}: { appVersion?: string | null } = {}): React.JSX.Element {
   const t = useTranslate()
   const override = useAppStore((s) => s.releaseChannelOverride)
   const setReleaseChannelOverride = useAppStore((s) => s.setReleaseChannelOverride)
@@ -12,12 +15,18 @@ export function ReleaseCandidatesSetting(): React.JSX.Element {
     (s) => getOrcaCloudTeamCapabilities(s.orcaProfileAuthStatus)?.teamPolicy?.updateChannel
   )
   const title = t('settings.releaseCandidates.title', 'Release candidates')
+  const onRcBuild = appVersion !== null && getVersionChannel(appVersion) === 'rc'
   const description = teamChannel
     ? t('settings.releaseCandidates.teamLocked', 'Set by your team')
-    : t(
-        'settings.releaseCandidates.description',
-        'Get early builds before they ship to everyone. They may be less stable.'
-      )
+    : onRcBuild && override !== 'rc'
+      ? t(
+          'settings.releaseCandidates.onReleaseCandidate',
+          "You're on a release candidate. You'll move to stable when the next stable release ships."
+        )
+      : t(
+          'settings.releaseCandidates.description',
+          'Get early builds before they ship to everyone. They may be less stable.'
+        )
 
   return (
     <SearchableSetting

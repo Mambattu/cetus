@@ -2279,7 +2279,8 @@
     "releaseCandidates": {
       "title": "Release candidates",
       "description": "Get early builds before they ship to everyone. They may be less stable.",
-      "teamLocked": "Set by your team"
+      "teamLocked": "Set by your team",
+      "onReleaseCandidate": "You're on a release candidate. You'll move to stable when the next stable release ships."
     },
     "cloudConsole": {
       "manageInBrowser": "Manage in browser",

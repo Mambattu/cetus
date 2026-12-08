@@ -159,7 +159,7 @@ export function GeneralUpdateSettingsSection({
       </SearchableSetting>
       {isWebClientLocation() ? null : <AutomaticUpdatesSetting appVersion={appVersion} />}
       {showUpdateDelay ? <UpdateDelaySetting /> : null}
-      {isWebClientLocation() ? null : <ReleaseCandidatesSetting />}
+      {isWebClientLocation() ? null : <ReleaseCandidatesSetting appVersion={appVersion} />}
       {channelSwitcherRevealed ? <ReleaseChannelSection /> : null}
       <GeneralRemoteServerUpdates />
     </SettingsGroup>
