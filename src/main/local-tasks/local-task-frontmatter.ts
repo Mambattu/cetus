@@ -14,12 +14,9 @@ export function parseLocalTaskFile(text: string): ParsedLocalTaskFile {
     if (colon <= 0 || /^\s/.test(line)) {
       continue
     }
-    const value = line
-      .slice(colon + 1)
-      .replace(/\s+#.*$/, '')
-      .trim()
-      .replace(/^(['"])(.*)\1$/, '$2')
-    fields[line.slice(0, colon).trim()] = value
+    const raw = line.slice(colon + 1).trim()
+    const quoted = /^(['"])(.*?)\1(?:\s+#.*)?$/.exec(raw)
+    fields[line.slice(0, colon).trim()] = quoted ? quoted[2] : raw.replace(/\s+#.*$/, '')
   }
   return { fields, body: match[2] }
 }
