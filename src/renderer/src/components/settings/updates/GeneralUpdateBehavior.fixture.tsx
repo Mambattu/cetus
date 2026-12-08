@@ -70,3 +70,13 @@ export const teamRequired = withStore(about({ state: 'not-available' }), {
   orcaProfileAuthStatus: teamAuth({ forceUpdates: true })
 })
 export const teamRequiredNarrow = narrow(teamRequired)
+
+/** Release candidates opted in. */
+export const releaseCandidatesOn = withStore(about({ state: 'idle' }), {
+  releaseChannelOverride: 'rc'
+})
+
+/** The team pins the update channel: the switch is locked to the team's choice. */
+export const releaseCandidatesTeamLocked = withStore(about({ state: 'idle' }), {
+  orcaProfileAuthStatus: teamAuth({ updateChannel: 'stable' })
+})

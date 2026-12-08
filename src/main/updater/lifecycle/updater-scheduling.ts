@@ -117,6 +117,7 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
       this.markUpdateCheckLaunched(attemptId)
       return autoUpdater.checkForUpdates()
     }
+    this.syncPrereleaseWithOverride()
     const run = this.pinDefaultReleaseFeed().then((preflightResult) =>
       preflightResult === 'not-available' ? this.settleHeldUpdateCheck(attemptId) : launch()
     )
@@ -185,6 +186,18 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
 
   protected enablePrereleaseManifestChecks(): void {
     this.getAutoUpdater().allowPrerelease = true
+  }
+
+  protected syncPrereleaseWithOverride(): void {
+    if (this.getTeamUpdatePolicy?.()?.updateChannel !== undefined) {
+      return
+    }
+    if (this.getReleaseChannelOverride?.() === 'rc') {
+      this.enableIncludePrerelease()
+    } else if (this.includePrereleaseActive) {
+      this.includePrereleaseActive = false
+      this.getAutoUpdater().allowPrerelease = false
+    }
   }
 
   protected enableIncludePrerelease(): void {
