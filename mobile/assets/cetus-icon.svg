@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="cetus-title">
-  <title id="cetus-title">Cetus</title>
-  <rect id="bg" width="1024" height="1024" fill="#111111"/>
-  <g id="mark">
-    <path fill="#B4E4FB" fill-rule="evenodd" d="M150 610C150 490 280 410 440 420C560 428 650 480 700 545C725 490 720 440 715 400C680 385 650 350 620 300C690 310 725 325 750 350C775 325 810 310 880 300C850 350 820 385 785 400C780 470 800 560 770 620C700 690 540 750 420 745C270 738 150 700 150 610ZM310 495C318 540 332 554 380 562C332 570 318 584 310 629C302 584 288 570 240 562C288 554 302 540 310 495Z"/>
-  </g>
-</svg>
