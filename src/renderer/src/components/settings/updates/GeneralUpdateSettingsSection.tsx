@@ -172,7 +172,9 @@ export function GeneralUpdateSettingsSection({
         <AutomaticUpdatesSetting appVersion={appVersion} forceVisible={showAllRows} />
       )}
       {showUpdateDelay ? <UpdateDelaySetting forceVisible={showAllRows} /> : null}
-      {isWebClientLocation() ? null : <ReleaseCandidatesSetting forceVisible={showAllRows} />}
+      {isWebClientLocation() ? null : (
+        <ReleaseCandidatesSetting appVersion={appVersion} forceVisible={showAllRows} />
+      )}
       {channelSwitcherRevealed ? <ReleaseChannelSection /> : null}
       <GeneralRemoteServerUpdates forceVisible={showAllRows} />
     </SettingsGroup>

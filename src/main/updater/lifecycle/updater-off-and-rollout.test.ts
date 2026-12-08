@@ -21,9 +21,13 @@ const { autoUpdater, nativeUpdater, fetchNudge, fetchNewerReleaseTagsWithReadine
         id: 'campaign-1',
         minVersion: '1.0.0'
       })),
-      fetchNewerReleaseTagsWithReadiness: vi.fn<() => Promise<{ state: 'ready'; tags: string[] }>>(
-        async () => ({ state: 'ready', tags: ['v1.1.0'] })
-      )
+      fetchNewerReleaseTagsWithReadiness: vi.fn<
+        (
+          version: string,
+          count: number,
+          options: { includePrerelease: boolean }
+        ) => Promise<{ state: 'ready'; tags: string[] }>
+      >(async () => ({ state: 'ready', tags: ['v1.1.0'] }))
     }
   })
 
@@ -123,6 +127,30 @@ describe('updater off/team-disable cancellation and rollout-flags polling', () =
     await vi.advanceTimersByTimeAsync(0)
 
     expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled()
+  })
+
+  it('background checks follow the saved release-candidate choice without a restart', async () => {
+    let override: 'rc' | null = 'rc'
+    const updater = new UpdaterSetup()
+    updater.setupAutoUpdater(null, {
+      getAutomaticUpdateMode: () => 'notify',
+      getReleaseChannelOverride: () => override,
+      getLastUpdateCheckAt: Date.now
+    })
+    const includePrerelease = (): boolean | undefined =>
+      fetchNewerReleaseTagsWithReadiness.mock.lastCall?.[2].includePrerelease
+
+    updater.checkForUpdates()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(includePrerelease()).toBe(true)
+
+    autoUpdater.emit('checking-for-update')
+    autoUpdater.emit('update-not-available', { version: '1.0.0' })
+    await vi.advanceTimersByTimeAsync(0)
+    override = null
+    updater.checkForUpdates()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(includePrerelease()).toBe(false)
   })
 
   it('keeps polling nudge.json for rollout flags when updates are off without launching checks', async () => {

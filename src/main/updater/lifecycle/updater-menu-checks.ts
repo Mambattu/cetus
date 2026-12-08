@@ -67,6 +67,7 @@ export abstract class UpdaterMenuChecks extends UpdaterScheduling {
     this.restoreReleaseUpdateSource()
 
     const targetTag = options?.targetTag?.trim() || undefined
+    this.syncPrereleaseWithOverride()
     const checkVariant = this.getUpdateCheckVariant(options)
     if (checkVariant === 'prerelease') {
       this.clearPrereleaseFallbackContext()

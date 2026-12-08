@@ -78,5 +78,5 @@ export const releaseCandidatesOn = withStore(about({ state: 'idle' }), {
 
 /** The team pins the update channel: the switch is locked to the team's choice. */
 export const releaseCandidatesTeamLocked = withStore(about({ state: 'idle' }), {
-  orcaProfileAuthStatus: teamAuth({ updateChannel: 'rc' })
+  orcaProfileAuthStatus: teamAuth({ updateChannel: 'stable' })
 })
