@@ -29,8 +29,7 @@ import {
 } from '../../window/activation/focus-existing-window'
 import { mainProcessState as state } from '../main-process-state'
 import { readTrayMachineStats } from '../../tray/tray-machine-stats'
-import { readTrayPanelSnapshot } from '../../tray/tray-panel-snapshot'
-import { listLocalTasks } from '../../local-tasks/local-task-store'
+import { trayPanelHostOptions } from './tray-panel-host'
 import { quitTeardownStartGate } from '../quit/quit-teardown-start-gate'
 import { getDashboardPopoutWindow } from '../../window/dashboard-popout-window'
 import { getWorkspaceSpaceWindow } from '../../window/workspace-space-window'
@@ -262,12 +261,7 @@ export function getSystemTrayOptions(): SystemTrayOptions | null {
     },
     onQuit: quitFromSystemTray,
     readStats,
-    readPanel: () =>
-      readTrayPanelSnapshot({
-        readStats,
-        orchestrationDb: () => state.core.runtime?.getExistingOrchestrationDbForReceipts() ?? null,
-        readLocalTasks: async () => (await listLocalTasks()).tasks
-      }),
+    ...trayPanelHostOptions(readStats, showMainWindowFromTray),
     ...(state.isServeMode
       ? {}
       : { onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand })

@@ -1,5 +1,5 @@
 import { Menu, Tray, nativeTheme, type NativeImage } from 'electron'
-import type { TrayPanelSnapshot } from '../../shared/tray/tray-panel-types'
+import type { TrayPanelOpenRequest, TrayPanelSnapshot } from '../../shared/tray/tray-panel-types'
 import { deferAppKitSceneMutation } from '../window/desktop-integration/appkit-scene-mutation'
 import { createAppIconImage } from '../window/desktop-integration/app-icon'
 import { translateMain } from '../i18n/main-i18n'
@@ -52,6 +52,8 @@ export type SystemTrayOptions = {
   readStats?: () => Promise<TrayMachineStats>
   /** Left click opens a panel from this and the menu moves to right click; omitted keeps the menu on left click. */
   readPanel?: () => Promise<TrayPanelSnapshot>
+  /** Opens a panel row or "N more" link in Orca, or a row's own page or file. */
+  onPanelOpen?: (request: TrayPanelOpenRequest) => void
 }
 
 // Keep a live reference or Electron GC removes the tray icon.

@@ -139,8 +139,9 @@ export const uiStateAndMenuCommandsApi = {
     ipcRenderer.on('ui:openWorkspaceBoard', listener)
     return () => ipcRenderer.removeListener('ui:openWorkspaceBoard', listener)
   },
-  onOpenTasks: (callback: () => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent) => callback()
+  onOpenTasks: (callback: (navigation?: unknown) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, navigation?: unknown) =>
+      callback(navigation)
     ipcRenderer.on('ui:openTasks', listener)
     return () => ipcRenderer.removeListener('ui:openTasks', listener)
   },

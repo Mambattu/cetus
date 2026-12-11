@@ -2,52 +2,92 @@ import type { LocalTask } from '../../shared/local-tasks/local-task-types'
 import type {
   TrayPanelItem,
   TrayPanelList,
+  TrayPanelMoreTarget,
   TrayPanelRun,
-  TrayPanelSnapshot
+  TrayPanelSnapshot,
+  TrayPanelWorkspace
 } from '../../shared/tray/tray-panel-types'
+import type { TaskProvider } from '../../shared/work-items/task-providers'
 import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
-import { exposeUtcTimestamp, toSqliteUtcTimestamp } from '../runtime/orchestration/db/utc-timestamp'
-import { formatLocalDay } from '../usage/reporting/range-query/usage-calendar-range'
+import { toSqliteUtcTimestamp } from '../runtime/orchestration/db/utc-timestamp'
 import { busyWorkspaces, type TrayMachineStats, type TrayWorkspace } from './tray-machine-stats'
+import {
+  isSameLocalDay,
+  localTaskRow,
+  type TrayPanelTarget,
+  type TrayTaskRow
+} from './tray-panel-task-rows'
 
-// Runs are listed only from the newest page created within the window, so abandoned ones drop out.
-const RECENT_RUNS = 20
+// Runs created within the window count as active while they have open tasks; older ones are abandoned.
 const ACTIVE_RUN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+const RUN_PAGE = 50
 const SECTION_LIMIT = 5
 const DONE_LIMIT = 8
 // Bounds the "N more" count for busy days; specs are never read.
 const DONE_QUERY_LIMIT = 100
 
-type OrchestrationActivity = { activeRuns: TrayPanelRun[]; doneToday: TrayPanelItem[] }
+type Entry<T extends TrayPanelItem = TrayPanelItem> = { item: T; target: TrayPanelTarget }
+
+type OrchestrationActivity = { activeRuns: Entry<TrayPanelRun>[]; doneToday: Entry[] }
 
 export type TrayPanelSources = {
   readStats: () => Promise<TrayMachineStats>
   /** Null when no orchestration database exists yet; reading never creates one. */
   orchestrationDb: () => OrchestrationDb | null
   readLocalTasks: () => Promise<LocalTask[]>
+  /** Cached rows from the connected remote Tasks sources; never waits on the network. */
+  readTaskSources: () => { rows: TrayTaskRow[]; failed: TaskProvider[] }
 }
 
-/** Date-only stamps (`updated: 2026-12-11`) are local days; Date.parse would read them as UTC midnight. */
-export function isSameLocalDay(timestamp: string | null, now: Date): boolean {
-  if (!timestamp) {
-    return false
+export type TrayPanelRead = {
+  snapshot: TrayPanelSnapshot
+  /** Where each listed item opens, by item id. */
+  targets: Map<string, TrayPanelTarget>
+}
+
+const moreTarget = (item: TrayPanelItem): TrayPanelMoreTarget =>
+  item.source === 'orca' ? 'workspaces' : item.source
+
+function cap<T extends TrayPanelItem>(
+  entries: Entry<T>[],
+  targets: Map<string, TrayPanelTarget>,
+  limit = SECTION_LIMIT
+): TrayPanelList<T> {
+  const counts = new Map<TrayPanelMoreTarget, number>()
+  for (const { item } of entries.slice(limit)) {
+    const target = moreTarget(item)
+    counts.set(target, (counts.get(target) ?? 0) + 1)
   }
-  if (/^\d{4}-\d{2}-\d{2}$/.test(timestamp)) {
-    return timestamp === formatLocalDay(now)
+  const shown = entries.slice(0, limit)
+  for (const { item, target } of shown) {
+    targets.set(item.id, target)
   }
-  const ms = Date.parse(exposeUtcTimestamp(timestamp) ?? timestamp)
-  return Number.isFinite(ms) && formatLocalDay(new Date(ms)) === formatLocalDay(now)
+  return {
+    items: shown.map((entry) => entry.item),
+    more: [...counts].map(([target, count]) => ({ target, count }))
+  }
 }
 
-function cap<T>(items: T[], limit = SECTION_LIMIT): TrayPanelList<T> {
-  return { items: items.slice(0, limit), more: Math.max(0, items.length - limit) }
-}
-
-const localItem = (task: LocalTask): TrayPanelItem => ({
-  id: `local:${task.id}`,
-  title: task.title,
-  detail: task.blockedReason
+const runTarget = (runId: string): TrayPanelTarget => ({
+  orca: { kind: 'run', runId },
+  external: null
 })
+
+/** Newest first, stopping at the first page that reaches past the age window. */
+function listRecentRuns(
+  db: OrchestrationDb,
+  oldest: number
+): ReturnType<OrchestrationDb['listRuns']>['runs'] {
+  const recent: ReturnType<OrchestrationDb['listRuns']>['runs'] = []
+  let cursor: string | undefined
+  do {
+    const page = db.listRuns({ limit: RUN_PAGE, cursor })
+    const inWindow = page.runs.filter((run) => Date.parse(run.created_at) >= oldest)
+    recent.push(...inWindow)
+    cursor = inWindow.length === page.runs.length ? (page.nextCursor ?? undefined) : undefined
+  } while (cursor)
+  return recent
+}
 
 export function readOrchestrationActivity(
   db: OrchestrationDb | null,
@@ -56,21 +96,24 @@ export function readOrchestrationActivity(
   if (!db) {
     return { activeRuns: [], doneToday: [] }
   }
-  const oldest = now.getTime() - ACTIVE_RUN_MAX_AGE_MS
-  const runs = new Map(
-    db
-      .listRuns({ limit: RECENT_RUNS })
-      .runs.filter((run) => Date.parse(run.created_at) >= oldest)
-      .map((run) => [run.id, run])
-  )
+  const recent = listRecentRuns(db, now.getTime() - ACTIVE_RUN_MAX_AGE_MS)
+  const runs = new Map(recent.map((run) => [run.id, run]))
+  const order = new Map(recent.map((run, index) => [run.id, index]))
   const activeRuns = db
     .countRunTaskProgress([...runs.keys()])
     .filter((progress) => progress.active > 0)
+    .sort((a, b) => (order.get(a.runId) ?? 0) - (order.get(b.runId) ?? 0))
     .map((progress) => ({
-      id: progress.runId,
-      title: runs.get(progress.runId)?.objective ?? progress.runId,
-      done: progress.completed,
-      total: progress.total
+      item: {
+        id: `run:${progress.runId}`,
+        title: runs.get(progress.runId)?.objective ?? progress.runId,
+        detail: null,
+        source: 'orca' as const,
+        hasExternal: false,
+        done: progress.completed,
+        total: progress.total
+      },
+      target: runTarget(progress.runId)
     }))
   const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   // ISO and SQLite spellings share the date prefix, so the bound over-selects and the day check trims.
@@ -78,18 +121,41 @@ export function readOrchestrationActivity(
     .listTasksCompletedSince(toSqliteUtcTimestamp(dayStart.getTime()), DONE_QUERY_LIMIT)
     .filter((task) => isSameLocalDay(task.completedAt, now))
     .map((task) => ({
-      id: `task:${task.id}`,
-      title: task.title ?? task.id,
-      detail: runs.get(task.runId)?.objective ?? null
+      item: {
+        id: `task:${task.id}`,
+        title: task.title ?? task.id,
+        detail: runs.get(task.runId)?.objective ?? null,
+        source: 'orca' as const,
+        hasExternal: false
+      },
+      target: runTarget(task.runId)
     }))
   return { activeRuns, doneToday }
 }
+
+const newestFirst = (a: TrayTaskRow, b: TrayTaskRow): number =>
+  (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
+
+// Unranked rows sort after the lowest rank.
+const rank = (row: TrayTaskRow): number => row.item.priority ?? 6
+
+const workspaceEntry = (w: TrayWorkspace): Entry<TrayPanelWorkspace> => ({
+  item: {
+    id: `workspace:${w.worktreeId}`,
+    title: w.displayName,
+    detail: null,
+    source: 'orca',
+    hasExternal: false,
+    needsPermission: w.status === 'permission'
+  },
+  target: { orca: { kind: 'worktree', worktreeId: w.worktreeId }, external: null }
+})
 
 /** Sources are read in parallel; one that fails leaves only its own sections empty. */
 export async function readTrayPanelSnapshot(
   sources: TrayPanelSources,
   now = new Date()
-): Promise<TrayPanelSnapshot> {
+): Promise<TrayPanelRead> {
   const [stats, orchestration, local] = await Promise.allSettled([
     sources.readStats(),
     Promise.resolve().then(() => readOrchestrationActivity(sources.orchestrationDb(), now)),
@@ -106,31 +172,27 @@ export async function readTrayPanelSnapshot(
     ;({ workspaces, ...machine } = stats.value)
   }
   const runs = orchestration.status === 'fulfilled' ? orchestration.value : null
-  const tasks = local.status === 'fulfilled' ? local.value : []
-  const byCategory = (category: LocalTask['statusCategory']): LocalTask[] =>
-    tasks.filter((t) => t.statusCategory === category)
-  const backlog = byCategory('todo').sort(
-    (a, b) => a.priority - b.priority || (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
-  )
+  const remote = sources.readTaskSources()
+  const rows = [
+    ...(local.status === 'fulfilled' ? local.value : []).map((task) => localTaskRow(task, now)),
+    ...remote.rows
+  ].filter((row): row is TrayTaskRow => row !== null)
+  const inBucket = (bucket: TrayTaskRow['bucket']): TrayTaskRow[] =>
+    rows.filter((row) => row.bucket === bucket).sort(newestFirst)
+  const targets = new Map<string, TrayPanelTarget>()
   return {
-    machine,
-    busyWorkspaces: busyWorkspaces(workspaces).map((w) => ({
-      id: w.worktreeId,
-      name: w.displayName,
-      needsPermission: w.status === 'permission'
-    })),
-    activeRuns: cap(runs?.activeRuns ?? []),
-    localInProgress: cap(byCategory('in-progress').map(localItem)),
-    localBlocked: cap(byCategory('blocked').map(localItem)),
-    doneToday: cap(
-      [
-        ...(runs?.doneToday ?? []),
-        ...byCategory('done')
-          .filter((t) => isSameLocalDay(t.updatedAt, now))
-          .map(localItem)
-      ],
-      DONE_LIMIT
-    ),
-    backlog: cap(backlog.map((task) => ({ ...localItem(task), priority: task.priority })))
+    snapshot: {
+      machine,
+      busyWorkspaces: cap(busyWorkspaces(workspaces).map(workspaceEntry), targets),
+      activeRuns: cap(runs?.activeRuns ?? [], targets),
+      activeTasks: cap([...inBucket('active'), ...inBucket('blocked')], targets),
+      doneToday: cap([...(runs?.doneToday ?? []), ...inBucket('done')], targets, DONE_LIMIT),
+      backlog: cap(
+        inBucket('todo').sort((a, b) => rank(a) - rank(b)),
+        targets
+      ),
+      failedSources: remote.failed
+    },
+    targets
   }
 }

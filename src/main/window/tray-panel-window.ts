@@ -14,7 +14,7 @@ import { sharedPreloadWindowArguments } from './shared-preload-window-arguments'
 
 export type TrayPanelHost = Pick<
   SystemTrayOptions,
-  'readPanel' | 'onOpen' | 'onOpenSettings' | 'onQuit'
+  'readPanel' | 'onPanelOpen' | 'onOpen' | 'onOpenSettings' | 'onQuit'
 >
 
 const WIDTH = 340
@@ -42,6 +42,11 @@ export function isTrayPanelRenderer(sender: WebContents): boolean {
 
 export function getTrayPanelHost(): TrayPanelHost | null {
   return host
+}
+
+/** Tells an open panel to read its snapshot again. */
+export function notifyTrayPanelChanged(): void {
+  livePanel()?.webContents.send('trayPanel:changed')
 }
 
 /** Closed rather than hidden, so it never holds the app open and every open reads fresh theme and data. */

@@ -1,27 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleDashed,
-  Cpu,
-  Hand,
-  HardDrive,
-  MemoryStick,
-  Power,
-  Settings,
-  Workflow,
-  type LucideIcon
-} from 'lucide-react'
+import { Cpu, HardDrive, MemoryStick, Power, Settings, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
-import type {
-  TrayPanelAction,
-  TrayPanelList,
-  TrayPanelSnapshot
-} from '../../../../shared/tray/tray-panel-types'
+import type { TrayPanelAction, TrayPanelSnapshot } from '../../../../shared/tray/tray-panel-types'
+import { getSourceOptions } from '@/components/task-page/task-page-localized-options'
+import { ActiveNow, ItemList, Note } from './TrayPanelLists'
 
 const REFRESH_MS = 15_000
 const gb = (bytes: number): number => Math.round(bytes / 1e9)
@@ -51,59 +37,6 @@ function Module({
       {children}
     </section>
   )
-}
-
-function Row({
-  icon,
-  title,
-  detail,
-  trailing
-}: {
-  icon: ReactNode
-  title: string
-  detail?: string | null
-  trailing?: string
-}): React.JSX.Element {
-  return (
-    <li className="flex min-w-0 items-start gap-2 py-1 text-[13px]">
-      <span className="flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-3.5">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1 leading-5">
-        <span className="block truncate" title={title}>
-          {title}
-        </span>
-        {detail ? (
-          <span className="block truncate text-xs text-muted-foreground" title={detail}>
-            {detail}
-          </span>
-        ) : null}
-      </span>
-      {trailing ? (
-        <span className="shrink-0 text-xs leading-5 text-muted-foreground tabular-nums">
-          {trailing}
-        </span>
-      ) : null}
-    </li>
-  )
-}
-
-function Note({ children, alert }: { children: string; alert?: boolean }): React.JSX.Element {
-  return (
-    <p role={alert ? 'alert' : undefined} className="py-1 text-[13px] text-muted-foreground">
-      {children}
-    </p>
-  )
-}
-
-/** The panel lists only the top of each section; the rest lives in Orca. */
-function More({ count }: { count: number }): React.JSX.Element | null {
-  const t = useTranslate()
-  return count > 0 ? (
-    <Button variant="ghost-muted" size="inlineText" onClick={() => run('open')}>
-      {t('tray.panel.more', '{{count}} more in Orca', { count })}
-    </Button>
-  ) : null
 }
 
 function StatRow({
@@ -173,93 +106,6 @@ function Machine({ machine }: { machine: TrayPanelSnapshot['machine'] }): React.
   )
 }
 
-function ActiveNow({ snapshot }: { snapshot: TrayPanelSnapshot }): React.JSX.Element {
-  const t = useTranslate()
-  const { busyWorkspaces, activeRuns, localInProgress, localBlocked } = snapshot
-  const lists = [activeRuns, localInProgress, localBlocked]
-  if (busyWorkspaces.length + lists.reduce((sum, list) => sum + list.items.length, 0) === 0) {
-    return <Note>{t('tray.panel.activeEmpty', 'Nothing running')}</Note>
-  }
-  const inProgress = t('tray.panel.inProgress', 'In progress')
-  return (
-    <>
-      <ul>
-        {busyWorkspaces.map((w) => (
-          <Row
-            key={`workspace:${w.id}`}
-            icon={w.needsPermission ? <Hand /> : <CircleDashed />}
-            title={w.name}
-            trailing={
-              w.needsPermission ? t('tray.panel.needsPermission', 'Needs permission') : inProgress
-            }
-          />
-        ))}
-        {activeRuns.items.map((item) => (
-          <Row
-            key={item.id}
-            icon={<Workflow />}
-            title={item.title}
-            trailing={t('tray.panel.runProgress', '{{done}}/{{count}} tasks', {
-              done: item.done,
-              count: item.total,
-              defaultValue_one: '{{done}}/{{count}} task'
-            })}
-          />
-        ))}
-        {localInProgress.items.map((item) => (
-          <Row key={item.id} icon={<CircleDashed />} title={item.title} trailing={inProgress} />
-        ))}
-        {localBlocked.items.map((item) => (
-          <Row
-            key={item.id}
-            icon={<CircleAlert />}
-            title={item.title}
-            detail={item.detail}
-            trailing={t('tray.panel.blocked', 'Blocked')}
-          />
-        ))}
-      </ul>
-      <More count={lists.reduce((sum, list) => sum + list.more, 0)} />
-    </>
-  )
-}
-
-function ItemList({
-  list,
-  icon,
-  empty
-}: {
-  list: TrayPanelList
-  icon?: ReactNode
-  empty: string
-}): React.JSX.Element {
-  const t = useTranslate()
-  if (list.items.length === 0) {
-    return <Note>{empty}</Note>
-  }
-  return (
-    <>
-      <ul>
-        {list.items.map((item) => (
-          <Row
-            key={item.id}
-            icon={
-              icon ?? (
-                <span className="text-2xs font-medium tabular-nums">
-                  {t('tray.panel.priority', 'P{{priority}}', { priority: item.priority })}
-                </span>
-              )
-            }
-            title={item.title}
-            detail={item.detail}
-          />
-        ))}
-      </ul>
-      <More count={list.more} />
-    </>
-  )
-}
-
 function Footer(): React.JSX.Element {
   const t = useTranslate()
   const actions: { action: TrayPanelAction; label: string; icon?: LucideIcon }[] = [
@@ -308,22 +154,21 @@ export function TrayPanel(): React.JSX.Element {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const content = useRef<HTMLDivElement>(null)
 
-  // Runs at once on mount (the window is recreated per open), then while visible.
-  useEffect(
-    () =>
-      installWindowVisibilityInterval({
-        run: () => {
-          window.api.trayPanel
-            .snapshot()
-            .then((snapshot) =>
-              setLoad(snapshot ? { status: 'ready', snapshot } : { status: 'error' })
-            )
-            .catch(() => setLoad({ status: 'error' }))
-        },
-        intervalMs: REFRESH_MS
-      }),
-    []
-  )
+  // Runs at once on mount (the window is recreated per open), then while visible and when main has fresher rows.
+  useEffect(() => {
+    const read = (): void => {
+      window.api.trayPanel
+        .snapshot()
+        .then((snapshot) => setLoad(snapshot ? { status: 'ready', snapshot } : { status: 'error' }))
+        .catch(() => setLoad({ status: 'error' }))
+    }
+    const stopInterval = installWindowVisibilityInterval({ run: read, intervalMs: REFRESH_MS })
+    const stopChanged = window.api.trayPanel.onChanged(read)
+    return () => {
+      stopInterval()
+      stopChanged()
+    }
+  }, [])
 
   useEffect(() => {
     const element = content.current
@@ -357,7 +202,7 @@ export function TrayPanel(): React.JSX.Element {
             <Module title={t('tray.panel.doneToday', 'Done today')}>
               <ItemList
                 list={snapshot.doneToday}
-                icon={<CircleCheck />}
+                done
                 empty={t('tray.panel.doneTodayEmpty', 'Nothing finished yet today')}
               />
             </Module>
@@ -367,6 +212,19 @@ export function TrayPanel(): React.JSX.Element {
                 empty={t('tray.panel.backlogEmpty', 'No tasks waiting')}
               />
             </Module>
+            {snapshot.failedSources.length > 0 ? (
+              <div className="px-3">
+                <Note>
+                  {t('tray.panel.sourcesFailed', 'Could not refresh {{sources}}', {
+                    sources: snapshot.failedSources
+                      .map(
+                        (id) => getSourceOptions().find((option) => option.id === id)?.label ?? id
+                      )
+                      .join(', ')
+                  })}
+                </Note>
+              </div>
+            ) : null}
           </>
         ) : (
           <Module>

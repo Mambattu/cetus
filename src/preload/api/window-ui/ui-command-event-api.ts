@@ -128,7 +128,8 @@ export type UiCommandEventApi = {
   onToggleQuickCommandsMenu: (callback: () => void) => () => void
   onOpenNewWorkspace: (callback: () => void) => () => void
   onOpenWorkspaceBoard: (callback: () => void) => () => void
-  onOpenTasks: (callback: () => void) => () => void
+  /** The payload, when set, is an unvalidated `TaskPageNavigation` from the tray panel. */
+  onOpenTasks: (callback: (navigation?: unknown) => void) => () => void
   onToggleAgentDashboard: (callback: () => void) => () => void
   onJumpToWorktreeIndex: (callback: (index: number) => void) => () => void
   onJumpToTabIndex: (callback: (index: number) => void) => () => void

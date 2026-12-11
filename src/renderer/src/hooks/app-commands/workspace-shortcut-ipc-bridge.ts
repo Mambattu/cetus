@@ -5,6 +5,7 @@ import { emitCmdJRowIndexJump } from '@/lib/workspace/search/palette/cmd-j-row-i
 import { getVisibleWorktreeShortcutTargets } from '@/components/sidebar/worktree-list/listing/visible-worktrees'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
+import { readTaskPageNavigation } from '../../../../shared/tray/task-page-navigation'
 import { runBuiltInOrReplacement } from '@/lib/plugins/commands/plugin-command-replacements'
 import { useAppStore } from '../../store/index'
 import { showWorkspaceListThen } from '../../components/app-rail/app-rail-navigation'
@@ -68,8 +69,16 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
   }
 
   unsubs.push(
-    window.api.ui.onOpenTasks(() => {
+    window.api.ui.onOpenTasks((value) => {
       const store = useAppStore.getState()
+      if (value !== undefined) {
+        // A tray panel click names its target, so it opens from Settings and without a git project too.
+        const navigation = readTaskPageNavigation(value)
+        if (navigation) {
+          store.openTaskPage(navigation)
+        }
+        return
+      }
       if (store.activeView === 'settings' || !store.repos.some((repo) => isGitRepoKind(repo))) {
         return
       }
