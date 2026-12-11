@@ -227,6 +227,9 @@ export function runUserInitiatedUpdateCheck(options?: UpdateCheckOptions): void 
     })
 }
 
+// Every worktree, so a busy agent is never paged out of the tray's count.
+const TRAY_WORKTREE_LIMIT = 10_000
+
 export function getSystemTrayOptions(): SystemTrayOptions | null {
   const store = state.store
   if (!store) {
@@ -249,7 +252,12 @@ export function getSystemTrayOptions(): SystemTrayOptions | null {
     onQuit: quitFromSystemTray,
     readStats: () =>
       readTrayMachineStats(
-        async () => (await state.core.runtime?.getWorktreePs())?.worktrees ?? []
+        async () =>
+          (
+            await state.core.runtime?.getWorktreePs(TRAY_WORKTREE_LIMIT, true, false, undefined, {
+              includeSidebarHidden: true
+            })
+          )?.worktrees ?? []
       ),
     ...(state.isServeMode
       ? {}

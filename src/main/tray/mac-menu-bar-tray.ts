@@ -68,9 +68,6 @@ export class MacMenuBarTray {
     this.publish()
   }
   setTitle(title: string): void {
-    if (title === this.title) {
-      return
-    }
     this.title = title
     this.publish()
   }

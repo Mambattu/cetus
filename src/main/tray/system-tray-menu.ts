@@ -14,7 +14,7 @@ export function safeMenuAction(action: () => void): () => void {
   }
 }
 
-/** `prefix` holds the rows above Open Orca: the dev label and machine stats. */
+/** `prefix` rows go above Open Orca. */
 export function buildTrayMenu(opts: SystemTrayOptions, prefix: TrayMenuItem[]): TrayMenuItem[] {
   return [
     ...prefix,

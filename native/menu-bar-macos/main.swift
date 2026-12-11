@@ -3,6 +3,7 @@ import ImageIO
 import Darwin
 
 private let frameLimit = 256 * 1024
+private let menuItemLimit = 16
 private let qaEnabled = CommandLine.arguments.contains("--qa")
 private let writer = DispatchQueue(label: "orca.menu-bar.output")
 private let outputSlots = DispatchSemaphore(value: 16)
@@ -85,7 +86,7 @@ private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     guard !tracking, let command = pending, let snapshot = command.snapshot, let id = command.id, id > 0 else { return }
     pending = nil
-    guard snapshot.menu.count <= 16, snapshot.images.count <= 2, !snapshot.images.isEmpty else { _exit(1) }
+    guard snapshot.menu.count <= menuItemLimit, snapshot.images.count <= 2, !snapshot.images.isEmpty else { _exit(1) }
     let image = NSImage(size: .zero)
     for representation in snapshot.images {
       guard [1.0, 2.0].contains(representation.scale),

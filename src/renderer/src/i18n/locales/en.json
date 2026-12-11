@@ -2960,9 +2960,12 @@
     "activityWaiting": "Orca - activity waiting",
     "activityWaitingSuffix": "activity waiting",
     "stats": {
+      "title": "{{free}} GB",
       "disk": "Disk: {{free}} GB free of {{total}} GB",
-      "machine": "Load {{load}} on {{cores}} cores · {{mem}} GB memory free",
-      "activeWorkspaces": "Active workspaces: {{count}}",
+      "memory": "Memory: {{mem}} GB available",
+      "memoryAndLoad": "{{memory}} · CPU load: {{load}} on {{cores}} cores",
+      "busyWorkspaces": "Busy workspaces: {{count}}",
+      "needsPermission": "◐ {{name}} (needs permission)",
       "moreWorkspaces": "+{{count}} more"
     }
   },

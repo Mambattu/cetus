@@ -1,26 +1,24 @@
 import { statfs } from 'node:fs/promises'
-import { cpus, freemem, homedir, loadavg, totalmem } from 'node:os'
+import { homedir } from 'node:os'
 import type { RuntimeWorktreeStatus } from '../../shared/worktree/catalog/runtime-worktree-contracts'
 import { translateMain } from '../i18n/main-i18n'
+import { collectHostMemory } from '../memory/host-memory'
 import type { TrayMenuItem } from './mac-menu-bar-tray'
 
-export type TrayWorkspace = {
-  displayName: string
-  status: RuntimeWorktreeStatus
-}
+export type TrayWorkspace = { displayName: string; status: RuntimeWorktreeStatus }
 
 export type TrayMachineStats = {
   diskFreeBytes: number
   diskTotalBytes: number
-  load1: number
+  availableMemoryBytes: number
+  /** Null on Windows, whose load average is always zero. */
+  load1: number | null
   cores: number
-  memFreeBytes: number
-  memTotalBytes: number
   workspaces: TrayWorkspace[]
 }
 
-// The macOS helper rejects menus over 16 items; the base menu takes up to 9 of them.
-const MAX_WORKSPACE_ROWS = 3
+const REFRESH_MS = 60_000
+const NAME_MAX_CHARS = 40
 const BUSY: ReadonlySet<RuntimeWorktreeStatus> = new Set(['working', 'permission'])
 
 const gb = (bytes: number): number => Math.round(bytes / 1e9)
@@ -29,57 +27,83 @@ export async function readTrayMachineStats(
   listWorkspaces: () => Promise<TrayWorkspace[]>
 ): Promise<TrayMachineStats> {
   // The home volume, so APFS reports the data volume's free space rather than the sealed system one.
-  const [disk, workspaces] = await Promise.all([
+  const [disk, memory, workspaces] = await Promise.all([
     statfs(homedir()),
+    collectHostMemory(),
     listWorkspaces().catch(() => [])
   ])
   return {
     diskFreeBytes: disk.bavail * disk.bsize,
     diskTotalBytes: disk.blocks * disk.bsize,
-    load1: loadavg()[0] ?? 0,
-    cores: cpus().length,
-    memFreeBytes: freemem(),
-    memTotalBytes: totalmem(),
+    availableMemoryBytes: memory.availableMemory,
+    load1: process.platform === 'win32' ? null : memory.loadAverage1m,
+    cores: memory.cpuCoreCount,
     workspaces
   }
 }
 
-const REFRESH_MS = 60_000
-
-/** Reads now and then every minute; returns the stop function. */
+/** Reads now and then every REFRESH_MS, skipping a tick while a read is in flight; returns the stop function. */
 export function watchTrayMachineStats(
   read: () => Promise<TrayMachineStats>,
   onStats: (stats: TrayMachineStats) => void
 ): () => void {
+  let stopped = false
+  let reading = false
   const refresh = (): void => {
-    read().then(onStats, (error) => console.warn('[system-tray] machine stats unavailable', error))
+    if (reading) {
+      return
+    }
+    reading = true
+    read()
+      .then(
+        (stats) => {
+          if (!stopped) {
+            onStats(stats)
+          }
+        },
+        (error) => console.warn('[system-tray] machine stats unavailable', error)
+      )
+      .finally(() => {
+        reading = false
+      })
   }
   refresh()
   const timer = setInterval(refresh, REFRESH_MS)
   timer.unref?.()
-  return () => clearInterval(timer)
+  return () => {
+    stopped = true
+    clearInterval(timer)
+  }
 }
 
 export function trayMachineStatsTitle(stats: TrayMachineStats): string {
-  return `${gb(stats.diskFreeBytes)}G`
+  return translateMain('tray.stats.title', '{{free}} GB', { free: gb(stats.diskFreeBytes) })
 }
 
-export function trayMachineStatsMenu(stats: TrayMachineStats): TrayMenuItem[] {
-  const busy = stats.workspaces.filter((w) => BUSY.has(w.status))
-  const shown = busy.length > MAX_WORKSPACE_ROWS ? busy.slice(0, MAX_WORKSPACE_ROWS - 1) : busy
-  const rows: TrayMenuItem[] = shown.map((w) => ({
-    label: `${w.status === 'permission' ? '◐' : '●'} ${w.displayName}`,
-    enabled: false
-  }))
-  if (shown.length < busy.length) {
-    rows.push({
-      label: translateMain('tray.stats.moreWorkspaces', '+{{count}} more', {
-        count: busy.length - shown.length
-      }),
-      enabled: false
-    })
-  }
-  return [
+/** Equal keys render the same menu and title. */
+export function trayMachineStatsKey(stats: TrayMachineStats): string {
+  return JSON.stringify([
+    trayMachineStatsTitle(stats),
+    trayMachineStatsMenu(stats, Number.MAX_SAFE_INTEGER).map((item) => item.label)
+  ])
+}
+
+function workspaceLabel(w: TrayWorkspace): string {
+  const name =
+    w.displayName.length > NAME_MAX_CHARS
+      ? `${w.displayName.slice(0, NAME_MAX_CHARS - 1)}…`
+      : w.displayName
+  return w.status === 'permission'
+    ? translateMain('tray.stats.needsPermission', '◐ {{name}} (needs permission)', { name })
+    : `● ${name}`
+}
+
+/** Fits within `room` menu items; returns none when even the summary does not fit. */
+export function trayMachineStatsMenu(stats: TrayMachineStats, room: number): TrayMenuItem[] {
+  const memory = translateMain('tray.stats.memory', 'Memory: {{mem}} GB available', {
+    mem: gb(stats.availableMemoryBytes)
+  })
+  const summary: TrayMenuItem[] = [
     {
       label: translateMain('tray.stats.disk', 'Disk: {{free}} GB free of {{total}} GB', {
         free: gb(stats.diskFreeBytes),
@@ -88,24 +112,46 @@ export function trayMachineStatsMenu(stats: TrayMachineStats): TrayMenuItem[] {
       enabled: false
     },
     {
-      label: translateMain(
-        'tray.stats.machine',
-        'Load {{load}} on {{cores}} cores · {{mem}} GB memory free',
-        {
-          load: stats.load1.toFixed(1),
-          cores: stats.cores,
-          mem: gb(stats.memFreeBytes)
-        }
-      ),
+      label:
+        stats.load1 === null
+          ? memory
+          : translateMain(
+              'tray.stats.memoryAndLoad',
+              '{{memory}} · CPU load: {{load}} on {{cores}} cores',
+              {
+                memory,
+                load: stats.load1.toFixed(1),
+                cores: stats.cores
+              }
+            ),
       enabled: false
-    },
-    {
-      label: translateMain('tray.stats.activeWorkspaces', 'Active workspaces: {{count}}', {
+    }
+  ]
+  // Stable sort: rows waiting on the user come first, each group keeps worktree.ps order.
+  const busy = stats.workspaces
+    .filter((w) => BUSY.has(w.status))
+    .sort((a, b) => Number(b.status === 'permission') - Number(a.status === 'permission'))
+  if (busy.length > 0) {
+    summary.push({
+      label: translateMain('tray.stats.busyWorkspaces', 'Busy workspaces: {{count}}', {
         count: busy.length
       }),
       enabled: false
-    },
-    ...rows,
-    { type: 'separator' }
-  ]
+    })
+  }
+  const rowRoom = room - summary.length - 1
+  if (rowRoom < 0) {
+    return []
+  }
+  const shown = busy.length > rowRoom ? busy.slice(0, Math.max(0, rowRoom - 1)) : busy
+  const rows: TrayMenuItem[] = shown.map((w) => ({ label: workspaceLabel(w), enabled: false }))
+  if (shown.length < busy.length && rowRoom > 0) {
+    rows.push({
+      label: translateMain('tray.stats.moreWorkspaces', '+{{count}} more', {
+        count: busy.length - shown.length
+      }),
+      enabled: false
+    })
+  }
+  return [...summary, ...rows, { type: 'separator' }]
 }

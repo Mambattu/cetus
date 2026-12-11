@@ -6,7 +6,7 @@ import { composeTrayAttentionIcon, tintTrayTemplateForAttention } from './tray-a
 import { createMacMenuBarImage, stampMacDevBadge } from './mac-menu-bar-image'
 import { MacMenuBarTray, waitForMacMenuBarRetirement, type TrayMenuItem } from './mac-menu-bar-tray'
 
-import type { MenuBarQACommand } from './mac-menu-bar-protocol'
+import { MENU_ITEM_LIMIT, type MenuBarQACommand } from './mac-menu-bar-protocol'
 import {
   awaitMacIconShown,
   inProcessMenuBarHost,
@@ -17,6 +17,7 @@ import {
 } from './mac-menu-bar-host'
 import {
   trayMachineStatsMenu,
+  trayMachineStatsKey,
   trayMachineStatsTitle,
   watchTrayMachineStats,
   type TrayMachineStats
@@ -217,8 +218,11 @@ export function createSystemTray(opts: SystemTrayOptions): SystemTray | null {
   }
   if (opts.readStats && !stopStats) {
     stopStats = watchTrayMachineStats(opts.readStats, (next) => {
+      const changed = !stats || trayMachineStatsKey(stats) !== trayMachineStatsKey(next)
       stats = next
-      rebuildSystemTrayMenu()
+      if (changed) {
+        rebuildSystemTrayMenu()
+      }
     })
   }
   return tray
@@ -260,16 +264,15 @@ function replaceFailedHelperTray(failed: MacMenuBarTray, reason: 'fallback' | 'o
 }
 
 function setTrayMenu(opts: SystemTrayOptions): void {
-  const menu = buildTrayMenu(opts, [
-    ...(devIndicator
-      ? ([
-          // Label dev trays by worktree/branch to distinguish concurrent instances.
-          { label: baseTooltip(), enabled: false },
-          { type: 'separator' }
-        ] satisfies TrayMenuItem[])
-      : []),
-    ...(stats ? trayMachineStatsMenu(stats) : [])
-  ])
+  const dev: TrayMenuItem[] = devIndicator
+    ? [
+        // Label dev trays by worktree/branch to distinguish concurrent instances.
+        { label: baseTooltip(), enabled: false },
+        { type: 'separator' }
+      ]
+    : []
+  const room = MENU_ITEM_LIMIT - buildTrayMenu(opts, dev).length
+  const menu = buildTrayMenu(opts, [...dev, ...(stats ? trayMachineStatsMenu(stats, room) : [])])
   const title = stats ? trayMachineStatsTitle(stats) : ''
   if (tray instanceof MacMenuBarTray) {
     tray.setMenu(menu)

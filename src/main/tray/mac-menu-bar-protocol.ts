@@ -23,6 +23,7 @@ export type MenuBarSnapshot = {
 export type MenuBarState = { menu: MenuBarItem[]; build: () => MenuBarSnapshot }
 
 export const FRAME_LIMIT = 256 * 1024
+export const MENU_ITEM_LIMIT = 16
 const ACTIONS = new Set(['open', 'settings', 'updates', 'quit-completely', 'quit'])
 type Message =
   | { type: 'ready' }
