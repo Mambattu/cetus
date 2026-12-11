@@ -1,4 +1,5 @@
 import { Menu, Tray, nativeTheme, type NativeImage } from 'electron'
+import type { TrayPanelSnapshot } from '../../shared/tray/tray-panel-types'
 import { deferAppKitSceneMutation } from '../window/desktop-integration/appkit-scene-mutation'
 import { createAppIconImage } from '../window/desktop-integration/app-icon'
 import { translateMain } from '../i18n/main-i18n'
@@ -23,6 +24,7 @@ import {
   type TrayMachineStats
 } from './tray-machine-stats'
 import { buildTrayMenu, safeMenuAction } from './system-tray-menu'
+import { destroyTrayPanel, toggleTrayPanel } from './tray-panel-window'
 
 export type SystemTray = Tray | MacMenuBarTray
 
@@ -48,6 +50,8 @@ export type SystemTrayOptions = {
   onCreated?: () => void
   /** Disk, load and busy workspaces shown at the top of the menu; omitted shows none. */
   readStats?: () => Promise<TrayMachineStats>
+  /** Left click opens a panel from this and the menu moves to right click; omitted keeps the menu on left click. */
+  readPanel?: () => Promise<TrayPanelSnapshot>
 }
 
 // Keep a live reference or Electron GC removes the tray icon.
@@ -64,6 +68,9 @@ let attentionActive = false
 let devIndicator: { label: string | null } | null = null
 
 let nativeThemeUpdatedListener: (() => void) | null = null
+
+// The in-process macOS panel tray pops this up on right click instead of attaching it.
+let rightClickMenu: Menu | null = null
 
 let stats: TrayMachineStats | null = null
 let stopStats: (() => void) | null = null
@@ -202,7 +209,8 @@ export function createSystemTray(opts: SystemTrayOptions): SystemTray | null {
         // Recorded now so a toggle before the deferred swap can't relaunch the helper with fresh strikes.
         markMacMenuBarHelperUnavailable(reason === 'fallback' ? 'in-process' : 'off')
         deferAppKitSceneMutation(() => replaceFailedHelperTray(helperTray, reason))
-      }
+      },
+      onPanel: opts.readPanel && ((bounds) => toggleTrayPanel(bounds, trayOptions))
     })
     tray = helperTray
   } else {
@@ -234,7 +242,15 @@ function createNativeTray(image: NativeImage, opts: SystemTrayOptions): Tray {
     reportMenuBarHost(inProcessMenuBarHost())
   }
   const nativeTray = new Tray(image)
-  if (process.platform === 'win32') {
+  if (opts.readPanel) {
+    nativeTray.on('click', (_event, bounds) => toggleTrayPanel(bounds, trayOptions))
+    if (process.platform === 'darwin') {
+      nativeTray.on(
+        'right-click',
+        () => rightClickMenu && nativeTray.popUpContextMenu(rightClickMenu)
+      )
+    }
+  } else if (process.platform === 'win32') {
     // Windows left-click restores the app; macOS uses its attached menu.
     nativeTray.on(
       'click',
@@ -278,7 +294,9 @@ function setTrayMenu(opts: SystemTrayOptions): void {
     tray.setMenu(menu)
     tray.setTitle(title)
   } else {
-    tray?.setContextMenu(Menu.buildFromTemplate(menu))
+    const built = Menu.buildFromTemplate(menu)
+    rightClickMenu = opts.readPanel && process.platform === 'darwin' ? built : null
+    tray?.setContextMenu(rightClickMenu ? null : built)
     if (process.platform === 'darwin') {
       tray?.setTitle(title)
     }
@@ -324,6 +342,8 @@ export function setTrayAttention(active: boolean): void {
 
 export function destroySystemTray(): Promise<void> {
   stopWatchingMacAppearance()
+  destroyTrayPanel()
+  rightClickMenu = null
   stopStats?.()
   stopStats = null
   stats = null
@@ -339,6 +359,11 @@ export function destroySystemTray(): Promise<void> {
   baseTrayImage = null
   // Notification/visibility flow owns attention; preserve its dot across menu-bar icon hide/show.
   return waitForMacMenuBarRetirement()
+}
+
+/** Opens or closes the panel without a click, anchored at the primary display's corner. */
+export function toggleSystemTrayPanelForQA(): void {
+  toggleTrayPanel(null, trayOptions)
 }
 
 export function inspectSystemTrayForQA(command: MenuBarQACommand): Promise<unknown> {

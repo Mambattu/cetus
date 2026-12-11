@@ -18,6 +18,8 @@ export type MenuBarSnapshot = {
   tooltip: string
   title: string
   menu: MenuBarItem[]
+  /** Left click asks Orca for its panel and right click opens the menu; older helpers ignore it. */
+  panel?: boolean
 }
 /** A pending state: its menu validates actions, and `build` encodes it only when it is actually sent. */
 export type MenuBarState = { menu: MenuBarItem[]; build: () => MenuBarSnapshot }
@@ -25,10 +27,34 @@ export type MenuBarState = { menu: MenuBarItem[]; build: () => MenuBarSnapshot }
 export const FRAME_LIMIT = 256 * 1024
 export const MENU_ITEM_LIMIT = 16
 const ACTIONS = new Set(['open', 'settings', 'updates', 'quit-completely', 'quit'])
+/** Screen points, top-left origin, as Electron's screen and Tray bounds use. */
+export type MenuBarIconBounds = { x: number; y: number; width: number; height: number }
+const COORDINATE_LIMIT = 100_000
+const ICON_SIZE_LIMIT = 1_000
+
+const inRange = (n: unknown, min: number, max: number): boolean =>
+  typeof n === 'number' && n >= min && n <= max
+
+function isIconBounds(value: unknown): value is MenuBarIconBounds {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    'x' in value &&
+    'y' in value &&
+    'width' in value &&
+    'height' in value &&
+    inRange(value.x, -COORDINATE_LIMIT, COORDINATE_LIMIT) &&
+    inRange(value.y, -COORDINATE_LIMIT, COORDINATE_LIMIT) &&
+    inRange(value.width, Number.MIN_VALUE, ICON_SIZE_LIMIT) &&
+    inRange(value.height, Number.MIN_VALUE, ICON_SIZE_LIMIT)
+  )
+}
+
 type Message =
   | { type: 'ready' }
   | { type: 'applied' | 'applying' | 'deferred' | 'pong'; id: number }
   | { type: 'action'; sequence: number; action: MenuBarAction }
+  | { type: 'action'; sequence: number; action: 'panel'; bounds: MenuBarIconBounds }
   | { type: 'qa'; [key: string]: unknown }
 
 /** Frames are bounded before parsing and actions have a closed command set. */
@@ -60,7 +86,8 @@ export class MenuBarOutput {
           (message.type === 'action' &&
             Number.isSafeInteger(message.sequence) &&
             message.sequence > 0 &&
-            ACTIONS.has(message.action))
+            (ACTIONS.has(message.action) ||
+              (message.action === 'panel' && isIconBounds(message.bounds))))
         )
       ) {
         throw new Error('Invalid menu bar output')
@@ -113,6 +140,8 @@ export class MenuBarQARequest {
 
 export type MenuBarProcessOptions = {
   onAction: (action: MenuBarAction) => void
+  /** Left click on the icon of a helper sent `panel: true`. */
+  onPanel?: (bounds: MenuBarIconBounds) => void
   onCreated?: () => void
   /** True once a helper shows the icon, false when that helper exits. */
   onOwnerChange?: (owned: boolean) => void

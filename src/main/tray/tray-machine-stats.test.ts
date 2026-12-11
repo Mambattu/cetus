@@ -5,6 +5,7 @@ import { trayMachineStatsMenu, type TrayWorkspace } from './tray-machine-stats'
 it('never returns more menu items than the room it is given', () => {
   for (let busy = 0; busy <= 8; busy++) {
     const workspaces: TrayWorkspace[] = Array.from({ length: busy }, (_, i) => ({
+      worktreeId: `w${i}`,
       displayName: `w${i}`,
       status: i % 2 ? 'permission' : 'working'
     }))

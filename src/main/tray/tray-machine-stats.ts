@@ -5,7 +5,11 @@ import { translateMain } from '../i18n/main-i18n'
 import { collectHostMemory } from '../memory/host-memory'
 import type { TrayMenuItem } from './mac-menu-bar-tray'
 
-export type TrayWorkspace = { displayName: string; status: RuntimeWorktreeStatus }
+export type TrayWorkspace = {
+  worktreeId: string
+  displayName: string
+  status: RuntimeWorktreeStatus
+}
 
 export type TrayMachineStats = {
   diskFreeBytes: number
@@ -98,6 +102,13 @@ function workspaceLabel(w: TrayWorkspace): string {
     : `● ${name}`
 }
 
+/** Rows waiting on the user first; the stable sort keeps worktree.ps order within each group. */
+export function busyWorkspaces(workspaces: TrayWorkspace[]): TrayWorkspace[] {
+  return workspaces
+    .filter((w) => BUSY.has(w.status))
+    .sort((a, b) => Number(b.status === 'permission') - Number(a.status === 'permission'))
+}
+
 /** Fits within `room` menu items; returns none when even the summary does not fit. */
 export function trayMachineStatsMenu(stats: TrayMachineStats, room: number): TrayMenuItem[] {
   const memory = translateMain('tray.stats.memory', 'Memory: {{mem}} GB available', {
@@ -127,10 +138,7 @@ export function trayMachineStatsMenu(stats: TrayMachineStats, room: number): Tra
       enabled: false
     }
   ]
-  // Stable sort: rows waiting on the user come first, each group keeps worktree.ps order.
-  const busy = stats.workspaces
-    .filter((w) => BUSY.has(w.status))
-    .sort((a, b) => Number(b.status === 'permission') - Number(a.status === 'permission'))
+  const busy = busyWorkspaces(stats.workspaces)
   if (busy.length > 0) {
     summary.push({
       label: translateMain('tray.stats.busyWorkspaces', 'Busy workspaces: {{count}}', {

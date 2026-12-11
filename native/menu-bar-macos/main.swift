@@ -41,6 +41,7 @@ private struct Snapshot: Decodable {
   let tooltip: String
   let title: String?
   let menu: [Item]
+  let panel: Bool?
 }
 private struct Command: Decodable {
   let type: String
@@ -52,6 +53,8 @@ private struct Command: Decodable {
 
 private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var statusItem: NSStatusItem?
+  // Panel mode leaves statusItem.menu unset so left click reaches clicked(_:).
+  private var installedMenu: NSMenu?
   private var sequence = 0
   private var pending: Command?
   private var tracking = false
@@ -125,7 +128,16 @@ private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     statusItem?.button?.toolTip = snapshot.tooltip
     statusItem?.button?.title = String((snapshot.title ?? "").prefix(16))
     statusItem?.button?.imagePosition = .imageLeading
-    statusItem?.menu = menu
+    installedMenu = menu
+    if snapshot.panel == true {
+      statusItem?.menu = nil
+      statusItem?.button?.target = self
+      statusItem?.button?.action = #selector(clicked(_:))
+      statusItem?.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    } else {
+      statusItem?.button?.action = nil
+      statusItem?.menu = menu
+    }
     emit(["type": "applied", "id": id])
   }
 
@@ -147,6 +159,24 @@ private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     emit(["type": "action", "sequence": sequence, "action": action])
   }
 
+  @objc private func clicked(_ sender: NSStatusBarButton) {
+    guard let statusItem, let window = sender.window else { return }
+    let event = NSApp.currentEvent
+    if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
+      // Attached only while it tracks, so the next left click still reaches this action.
+      statusItem.menu = installedMenu
+      sender.performClick(nil)
+      statusItem.menu = nil
+      return
+    }
+    // AppKit screens are bottom-left origin from the primary display; Electron's are top-left.
+    let frame = window.convertToScreen(sender.convert(sender.bounds, to: nil))
+    let top = NSScreen.screens.first?.frame.maxY ?? frame.maxY
+    sequence += 1
+    emit(["type": "action", "sequence": sequence, "action": "panel",
+      "bounds": ["x": frame.minX, "y": top - frame.maxY, "width": frame.width, "height": frame.height]])
+  }
+
   func menuWillOpen(_ menu: NSMenu) { tracking = true }
   func menuDidClose(_ menu: NSMenu) {
     tracking = false
@@ -156,7 +186,7 @@ private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func qa(_ command: Command) {
-    guard let menu = statusItem?.menu else { emit(["type": "qa", "error": "No installed menu"]); return }
+    guard let menu = installedMenu else { emit(["type": "qa", "error": "No installed menu"]); return }
     if command.operation == "invoke", let action = command.action,
       let index = menu.items.firstIndex(where: { ($0.representedObject as? String) == action && $0.isEnabled }) {
       invokingForQA = true

@@ -103,7 +103,7 @@ export type PlatformApi = {
 export type E2EApi = {
   getConfig: () => E2EConfig
   menuBar: (command: {
-    operation: 'inspect' | 'invoke' | 'tracking'
+    operation: 'inspect' | 'invoke' | 'tracking' | 'panel'
     action?: string
   }) => Promise<unknown>
 }

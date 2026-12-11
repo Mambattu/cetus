@@ -29,6 +29,8 @@ import {
 } from '../../window/activation/focus-existing-window'
 import { mainProcessState as state } from '../main-process-state'
 import { readTrayMachineStats } from '../../tray/tray-machine-stats'
+import { readTrayPanelSnapshot } from '../../tray/tray-panel-snapshot'
+import { listLocalTasks } from '../../local-tasks/local-task-store'
 import { quitTeardownStartGate } from '../quit/quit-teardown-start-gate'
 import { getDashboardPopoutWindow } from '../../window/dashboard-popout-window'
 import { getWorkspaceSpaceWindow } from '../../window/workspace-space-window'
@@ -235,6 +237,15 @@ export function getSystemTrayOptions(): SystemTrayOptions | null {
   if (!store) {
     return null
   }
+  const readStats = (): ReturnType<typeof readTrayMachineStats> =>
+    readTrayMachineStats(
+      async () =>
+        (
+          await state.core.runtime?.getWorktreePs(TRAY_WORKTREE_LIMIT, true, false, undefined, {
+            includeSidebarHidden: true
+          })
+        )?.worktrees ?? []
+    )
   return {
     appIcon: store.getSettings().appIcon,
     isDevInstance: state.devInstanceIdentity?.isDev ?? false,
@@ -250,15 +261,13 @@ export function getSystemTrayOptions(): SystemTrayOptions | null {
       runUserInitiatedUpdateCheck()
     },
     onQuit: quitFromSystemTray,
-    readStats: () =>
-      readTrayMachineStats(
-        async () =>
-          (
-            await state.core.runtime?.getWorktreePs(TRAY_WORKTREE_LIMIT, true, false, undefined, {
-              includeSidebarHidden: true
-            })
-          )?.worktrees ?? []
-      ),
+    readStats,
+    readPanel: () =>
+      readTrayPanelSnapshot({
+        readStats,
+        orchestrationDb: () => state.core.runtime?.getExistingOrchestrationDbForReceipts() ?? null,
+        readLocalTasks: async () => (await listLocalTasks()).tasks
+      }),
     ...(state.isServeMode
       ? {}
       : { onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand })

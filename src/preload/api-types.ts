@@ -54,6 +54,7 @@ import type {
 } from './api/desktop-permissions/os-permission-api'
 import type { PetApi } from './api/pets/pet-api'
 import type { AppIconApi } from './api/window-ui/app-icon-api'
+import type { TrayPanelApi } from './api/window-ui/tray-panel-api'
 import type { BrowserPasswordsApi } from './api/browser/browser-passwords-api'
 import type { PluginsApi } from './api/plugins/plugin-host-api'
 import type { PreflightApi } from './api/preflight/preflight-api'
@@ -163,6 +164,7 @@ export type PreloadApi = {
   skills: SkillsApi
   pet: PetApi
   appIcon: AppIconApi
+  trayPanel: TrayPanelApi
   browser: BrowserApi
   browserPasswords: BrowserPasswordsApi
   emulator: EmulatorApi

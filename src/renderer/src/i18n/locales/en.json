@@ -2967,6 +2967,26 @@
       "busyWorkspaces": "Busy workspaces: {{count}}",
       "needsPermission": "◐ {{name}} (needs permission)",
       "moreWorkspaces": "+{{count}} more"
+    },
+    "panel": {
+      "more": "{{count}} more",
+      "machineUnavailable": "Machine stats unavailable",
+      "disk": "Disk",
+      "diskFree": "{{free}} GB free of {{total}} GB",
+      "memory": "Memory",
+      "memoryAvailable": "{{mem}} GB available",
+      "cpu": "CPU load",
+      "cpuLoad": "{{load}} on {{cores}} cores",
+      "activeEmpty": "Nothing running",
+      "needsPermission": "Needs permission",
+      "working": "Working",
+      "runProgress": "{{done}}/{{total}} tasks",
+      "blocked": "Blocked",
+      "activeNow": "Active now",
+      "doneToday": "Done today",
+      "doneTodayEmpty": "Nothing finished yet today",
+      "backlog": "Backlog",
+      "backlogEmpty": "No tasks waiting"
     }
   },
   "worktreeJumpPalette": {
