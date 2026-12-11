@@ -28,6 +28,7 @@ import {
   safelyRevealWindow
 } from '../../window/activation/focus-existing-window'
 import { mainProcessState as state } from '../main-process-state'
+import { readTrayMachineStats } from '../../tray/tray-machine-stats'
 import { quitTeardownStartGate } from '../quit/quit-teardown-start-gate'
 import { getDashboardPopoutWindow } from '../../window/dashboard-popout-window'
 import { getWorkspaceSpaceWindow } from '../../window/workspace-space-window'
@@ -246,6 +247,10 @@ export function getSystemTrayOptions(): SystemTrayOptions | null {
       runUserInitiatedUpdateCheck()
     },
     onQuit: quitFromSystemTray,
+    readStats: () =>
+      readTrayMachineStats(
+        async () => (await state.core.runtime?.getWorktreePs())?.worktrees ?? []
+      ),
     ...(state.isServeMode
       ? {}
       : { onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand })

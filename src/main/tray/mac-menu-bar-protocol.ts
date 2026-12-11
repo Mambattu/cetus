@@ -16,6 +16,7 @@ export type MenuBarSnapshot = {
   images: { scale: number; png: string }[]
   template: boolean
   tooltip: string
+  title: string
   menu: MenuBarItem[]
 }
 /** A pending state: its menu validates actions, and `build` encodes it only when it is actually sent. */

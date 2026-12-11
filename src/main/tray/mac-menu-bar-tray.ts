@@ -22,6 +22,7 @@ export class MacMenuBarTray {
   private destroyed = false
   private image: NativeImage
   private tooltip = ''
+  private title = ''
   private menu: TrayMenuItem[] = []
   private publishQueued = false
   // An unchanged image is encoded once, however many updates reuse it.
@@ -64,6 +65,13 @@ export class MacMenuBarTray {
   }
   setToolTip(tooltip: string): void {
     this.tooltip = tooltip
+    this.publish()
+  }
+  setTitle(title: string): void {
+    if (title === this.title) {
+      return
+    }
+    this.title = title
     this.publish()
   }
   setMenu(menu: TrayMenuItem[]): void {
@@ -119,6 +127,7 @@ export class MacMenuBarTray {
       images: this.encoded.images,
       template: image.isTemplateImage(),
       tooltip: this.tooltip,
+      title: this.title,
       menu: this.menu.map(({ click: _click, ...item }) => item)
     }
   }

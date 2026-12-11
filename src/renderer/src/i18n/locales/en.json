@@ -2958,7 +2958,13 @@
       "body": "Orca is still running in the system tray"
     },
     "activityWaiting": "Orca - activity waiting",
-    "activityWaitingSuffix": "activity waiting"
+    "activityWaitingSuffix": "activity waiting",
+    "stats": {
+      "disk": "Disk: {{free}} GB free of {{total}} GB",
+      "machine": "Load {{load}} on {{cores}} cores · {{mem}} GB memory free",
+      "activeWorkspaces": "Active workspaces: {{count}}",
+      "moreWorkspaces": "+{{count}} more"
+    }
   },
   "worktreeJumpPalette": {
     "goToWebsite": "Go to {{value0}}",

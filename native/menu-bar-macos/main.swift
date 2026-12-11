@@ -38,6 +38,7 @@ private struct Snapshot: Decodable {
   let images: [ImageRepresentation]
   let template: Bool
   let tooltip: String
+  let title: String?
   let menu: [Item]
 }
 private struct Command: Decodable {
@@ -121,6 +122,8 @@ private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if statusItem == nil { statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength) }
     statusItem?.button?.image = image
     statusItem?.button?.toolTip = snapshot.tooltip
+    statusItem?.button?.title = String((snapshot.title ?? "").prefix(16))
+    statusItem?.button?.imagePosition = .imageLeading
     statusItem?.menu = menu
     emit(["type": "applied", "id": id])
   }

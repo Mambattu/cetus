@@ -2,7 +2,6 @@ import { Menu, Tray, nativeTheme, type NativeImage } from 'electron'
 import { deferAppKitSceneMutation } from '../window/desktop-integration/appkit-scene-mutation'
 import { createAppIconImage } from '../window/desktop-integration/app-icon'
 import { translateMain } from '../i18n/main-i18n'
-import { quitAndStopAllSessionsMenuText } from '../menu/app-menu-quit-item'
 import { composeTrayAttentionIcon, tintTrayTemplateForAttention } from './tray-attention-icon'
 import { createMacMenuBarImage, stampMacDevBadge } from './mac-menu-bar-image'
 import { MacMenuBarTray, waitForMacMenuBarRetirement, type TrayMenuItem } from './mac-menu-bar-tray'
@@ -16,6 +15,13 @@ import {
   markMacMenuBarHelperUnavailable,
   reportMenuBarHost
 } from './mac-menu-bar-host'
+import {
+  trayMachineStatsMenu,
+  trayMachineStatsTitle,
+  watchTrayMachineStats,
+  type TrayMachineStats
+} from './tray-machine-stats'
+import { buildTrayMenu, safeMenuAction } from './system-tray-menu'
 
 export type SystemTray = Tray | MacMenuBarTray
 
@@ -39,6 +45,8 @@ export type SystemTrayOptions = {
   /** Buckets the macOS menu-bar helper rollout. */
   installId: string | null
   onCreated?: () => void
+  /** Disk, load and busy workspaces shown at the top of the menu; omitted shows none. */
+  readStats?: () => Promise<TrayMachineStats>
 }
 
 // Keep a live reference or Electron GC removes the tray icon.
@@ -55,6 +63,9 @@ let attentionActive = false
 let devIndicator: { label: string | null } | null = null
 
 let nativeThemeUpdatedListener: (() => void) | null = null
+
+let stats: TrayMachineStats | null = null
+let stopStats: (() => void) | null = null
 
 // Per-worktree tooltips distinguish concurrent dev instances.
 function baseTooltip(): string {
@@ -149,17 +160,6 @@ function stopWatchingMacAppearance(): void {
   nativeThemeUpdatedListener = null
 }
 
-// Tray/menu listeners lack IPC promise guards; contain action failures rather than throw fatally into main.
-function safeMenuAction(action: () => void): () => void {
-  return () => {
-    try {
-      action()
-    } catch (error) {
-      console.error('[system-tray] menu action failed', error)
-    }
-  }
-}
-
 /** Create at most one Windows/macOS tray; Linux has none. */
 export function createSystemTray(opts: SystemTrayOptions): SystemTray | null {
   if (process.platform !== 'win32' && process.platform !== 'darwin') {
@@ -215,6 +215,12 @@ export function createSystemTray(opts: SystemTrayOptions): SystemTray | null {
   } else {
     watchMacAppearance()
   }
+  if (opts.readStats && !stopStats) {
+    stopStats = watchTrayMachineStats(opts.readStats, (next) => {
+      stats = next
+      rebuildSystemTrayMenu()
+    })
+  }
   return tray
 }
 
@@ -254,16 +260,7 @@ function replaceFailedHelperTray(failed: MacMenuBarTray, reason: 'fallback' | 'o
 }
 
 function setTrayMenu(opts: SystemTrayOptions): void {
-  const menu = buildTrayMenu(opts)
-  if (tray instanceof MacMenuBarTray) {
-    tray.setMenu(menu)
-  } else {
-    tray?.setContextMenu(Menu.buildFromTemplate(menu))
-  }
-}
-
-function buildTrayMenu(opts: SystemTrayOptions): TrayMenuItem[] {
-  return [
+  const menu = buildTrayMenu(opts, [
     ...(devIndicator
       ? ([
           // Label dev trays by worktree/branch to distinguish concurrent instances.
@@ -271,43 +268,18 @@ function buildTrayMenu(opts: SystemTrayOptions): TrayMenuItem[] {
           { type: 'separator' }
         ] satisfies TrayMenuItem[])
       : []),
-    {
-      id: 'open',
-      label: translateMain('tray.openOrca', 'Open Orca'),
-      click: safeMenuAction(() => opts.onOpen())
-    },
-    { type: 'separator' },
-    // Share app-menu translation keys so tray labels cannot drift.
-    ...(process.platform === 'darwin'
-      ? ([
-          {
-            id: 'settings',
-            label: translateMain('menu.settings', 'Settings'),
-            click: safeMenuAction(() => opts.onOpenSettings())
-          },
-          {
-            id: 'updates',
-            label: translateMain('menu.checkForUpdates', 'Check for Updates...'),
-            click: safeMenuAction(() => opts.onCheckForUpdates())
-          },
-          { type: 'separator' }
-        ] satisfies TrayMenuItem[])
-      : []),
-    ...(opts.onQuitAndStopAllSessions
-      ? ([
-          {
-            id: 'quit-completely',
-            ...quitAndStopAllSessionsMenuText(),
-            click: safeMenuAction(opts.onQuitAndStopAllSessions)
-          }
-        ] satisfies TrayMenuItem[])
-      : []),
-    {
-      id: 'quit',
-      label: translateMain('tray.quit', 'Quit'),
-      click: safeMenuAction(() => opts.onQuit())
+    ...(stats ? trayMachineStatsMenu(stats) : [])
+  ])
+  const title = stats ? trayMachineStatsTitle(stats) : ''
+  if (tray instanceof MacMenuBarTray) {
+    tray.setMenu(menu)
+    tray.setTitle(title)
+  } else {
+    tray?.setContextMenu(Menu.buildFromTemplate(menu))
+    if (process.platform === 'darwin') {
+      tray?.setTitle(title)
     }
-  ]
+  }
 }
 
 /** Refreshes translated labels without recreating the tray or its actions. */
@@ -349,6 +321,9 @@ export function setTrayAttention(active: boolean): void {
 
 export function destroySystemTray(): Promise<void> {
   stopWatchingMacAppearance()
+  stopStats?.()
+  stopStats = null
+  stats = null
   if (tray) {
     reportMenuBarHost(null)
     markMacIconShown(false)

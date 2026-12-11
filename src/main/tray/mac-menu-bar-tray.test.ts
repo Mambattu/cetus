@@ -44,6 +44,7 @@ it.each([
     ],
     template: true,
     tooltip: 'Orca',
+    title: '',
     menu: [{ id: 'open', label: 'Open Orca' }]
   })
 })
