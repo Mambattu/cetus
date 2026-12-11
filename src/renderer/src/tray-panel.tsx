@@ -1,55 +1,40 @@
 import './assets/main.css'
 
 import { StrictMode, useEffect } from 'react'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { TrayPanel } from './components/tray-panel/TrayPanel'
-import { applyStartupAppTheme, useAppThemePaint } from './app-shell/appearance/use-app-theme-paint'
-import { buildAppFontFamily } from './app-shell/appearance/app-font-family'
+import { RecoverableRenderErrorBoundary } from './components/error-boundaries/RecoverableRenderErrorBoundary'
+import { installRendererCrashDiagnostics } from './diagnostics/crash-reporting/crash-diagnostics'
 import { applyWindowMaterialToDocument } from './app-shell/appearance/window-material-runtime'
 import { getOrCreateRendererRoot } from './app-shell/startup/react-renderer-root'
+import {
+  CompanionWindowSettingsSync,
+  seedCompanionWindowSettings
+} from './app-shell/startup/companion-window-settings'
 import { I18nProvider } from './i18n/I18nProvider'
-import { useAppStore } from './store/index'
-import { useReduceVisualEffects } from './hooks/theme/use-reduce-visual-effects'
-import type { GlobalSettings } from '../../shared/settings/global-settings-types'
+import { useTranslate } from './i18n/use-translate'
 
-let startupSettings: GlobalSettings | null = null
-try {
-  startupSettings = window.api.settings.getSync()
-} catch {
-  // The async read in TrayPanelSettingsSync still hydrates the theme.
-}
-if (startupSettings) {
-  useAppStore.setState({ settings: startupSettings })
-}
-applyStartupAppTheme(startupSettings)
+installRendererCrashDiagnostics('tray-panel')
+seedCompanionWindowSettings()
 applyWindowMaterialToDocument()
 
-function TrayPanelSettingsSync(): null {
-  const settings = useAppStore((state) => state.settings)
-  useReduceVisualEffects(settings?.reduceVisualEffects)
-  useAppThemePaint()
-
+function TrayPanelRoot(): React.JSX.Element {
+  const t = useTranslate()
   useEffect(() => {
-    const offChanged = window.api.settings.onChanged((updates) => {
-      const current = useAppStore.getState().settings
-      if (current) {
-        useAppStore.setState({ settings: { ...current, ...updates } })
-      }
-    })
-    void window.api.settings
-      .get()
-      .then((next) => useAppStore.setState({ settings: next }))
-      .catch(() => undefined)
-    return offChanged
-  }, [])
-
-  useEffect(() => {
-    document.documentElement.style.setProperty(
-      '--app-font-family',
-      buildAppFontFamily(settings?.appFontFamily)
-    )
-  }, [settings?.appFontFamily])
-
-  return null
+    document.title = t('tray.panel.label', 'Orca status')
+  }, [t])
+  return (
+    <RecoverableRenderErrorBoundary
+      boundaryId="tray-panel.root"
+      surface="tray-panel"
+      title={t('tray.panel.errorTitle', 'Orca status hit an error.')}
+      description={t('tray.panel.errorDescription', 'Retry, or close and reopen the panel.')}
+    >
+      <TooltipProvider>
+        <TrayPanel />
+      </TooltipProvider>
+    </RecoverableRenderErrorBoundary>
+  )
 }
 
 const root = document.getElementById('root')
@@ -59,8 +44,8 @@ if (!root) {
 getOrCreateRendererRoot(root, import.meta.hot?.data).render(
   <StrictMode>
     <I18nProvider>
-      <TrayPanelSettingsSync />
-      <TrayPanel />
+      <CompanionWindowSettingsSync />
+      <TrayPanelRoot />
     </I18nProvider>
   </StrictMode>
 )

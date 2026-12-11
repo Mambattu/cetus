@@ -169,6 +169,11 @@ private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
       statusItem.menu = nil
       return
     }
+    // Lets Orca's panel take key focus under macOS 14 cooperative activation; unlike selected(_:),
+    // nothing is activated here, so Orca's main window stays where it is.
+    if #available(macOS 14.0, *), let parent = NSRunningApplication(processIdentifier: getppid()) {
+      NSApp.yieldActivation(to: parent)
+    }
     // AppKit screens are bottom-left origin from the primary display; Electron's are top-left.
     let frame = window.convertToScreen(sender.convert(sender.bounds, to: nil))
     let top = NSScreen.screens.first?.frame.maxY ?? frame.maxY

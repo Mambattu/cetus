@@ -24,7 +24,7 @@ import {
   type TrayMachineStats
 } from './tray-machine-stats'
 import { buildTrayMenu, safeMenuAction } from './system-tray-menu'
-import { destroyTrayPanel, toggleTrayPanel } from './tray-panel-window'
+import { closeTrayPanel, toggleTrayPanel } from '../window/tray-panel-window'
 
 export type SystemTray = Tray | MacMenuBarTray
 
@@ -244,19 +244,19 @@ function createNativeTray(image: NativeImage, opts: SystemTrayOptions): Tray {
   const nativeTray = new Tray(image)
   if (opts.readPanel) {
     nativeTray.on('click', (_event, bounds) => toggleTrayPanel(bounds, trayOptions))
-    if (process.platform === 'darwin') {
-      nativeTray.on(
-        'right-click',
-        () => rightClickMenu && nativeTray.popUpContextMenu(rightClickMenu)
-      )
-    }
+    // Set only on macOS; Windows opens its attached menu on right click itself.
+    nativeTray.on(
+      'right-click',
+      () => rightClickMenu && nativeTray.popUpContextMenu(rightClickMenu)
+    )
   } else if (process.platform === 'win32') {
     // Windows left-click restores the app; macOS uses its attached menu.
     nativeTray.on(
       'click',
       safeMenuAction(() => opts.onOpen())
     )
-  } else {
+  }
+  if (process.platform === 'darwin') {
     markMacIconShown(true)
   }
   return nativeTray
@@ -342,7 +342,7 @@ export function setTrayAttention(active: boolean): void {
 
 export function destroySystemTray(): Promise<void> {
   stopWatchingMacAppearance()
-  destroyTrayPanel()
+  closeTrayPanel()
   rightClickMenu = null
   stopStats?.()
   stopStats = null

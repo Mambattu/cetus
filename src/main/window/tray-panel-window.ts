@@ -1,18 +1,21 @@
-import { app, BrowserWindow, ipcMain, nativeTheme, screen, type Rectangle } from 'electron'
+import { app, BrowserWindow, nativeTheme, screen, type Rectangle, type WebContents } from 'electron'
 import { release } from 'node:os'
 import {
   formatWindowMaterialArgument,
   hostWindowMaterial
 } from '../../shared/app-lifecycle/windows/window-material'
-import type { SystemTrayOptions } from './system-tray'
-import { safeMenuAction } from './system-tray-menu'
-import { isBackgroundLaunch } from '../window/activation/foreground-activation-policy'
-import { desktopPreloadPath, desktopRendererHtmlPath } from '../window/desktop-bundle-paths'
-import { windowMaterialOptions } from '../window/presentation/window-material-options'
-import { installPrivilegedWindowNavigationPolicy } from '../window/security/privileged-window-navigation'
-import { sharedPreloadWindowArguments } from '../window/shared-preload-window-arguments'
+import type { SystemTrayOptions } from '../tray/system-tray'
+import { safeMenuAction } from '../tray/system-tray-menu'
+import { isBackgroundLaunch } from './activation/foreground-activation-policy'
+import { desktopPreloadPath, desktopRendererHtmlPath } from './desktop-bundle-paths'
+import { windowMaterialOptions } from './presentation/window-material-options'
+import { installPrivilegedWindowNavigationPolicy } from './security/privileged-window-navigation'
+import { sharedPreloadWindowArguments } from './shared-preload-window-arguments'
 
-type TrayPanelHost = Pick<SystemTrayOptions, 'readPanel' | 'onOpen' | 'onOpenSettings' | 'onQuit'>
+export type TrayPanelHost = Pick<
+  SystemTrayOptions,
+  'readPanel' | 'onOpen' | 'onOpenSettings' | 'onQuit'
+>
 
 const WIDTH = 340
 const GAP = 6
@@ -23,9 +26,9 @@ const REOPEN_GUARD_MS = 300
 let panel: BrowserWindow | null = null
 let host: TrayPanelHost | null = null
 let anchor: Rectangle | null = null
+// Kept across opens so the next panel starts near its last size.
 let contentHeight = 420
-let hiddenAt = 0
-let handlersRegistered = false
+let closedAt = 0
 
 const clamp = (n: number, min: number, max: number): number => Math.min(Math.max(n, min), max)
 
@@ -33,11 +36,21 @@ function livePanel(): BrowserWindow | null {
   return panel && !panel.isDestroyed() ? panel : null
 }
 
-function hidePanel(): void {
+export function isTrayPanelRenderer(sender: WebContents): boolean {
+  return livePanel()?.webContents === sender
+}
+
+export function getTrayPanelHost(): TrayPanelHost | null {
+  return host
+}
+
+/** Closed rather than hidden, so it never holds the app open and every open reads fresh theme and data. */
+export function closeTrayPanel(): void {
   const window = livePanel()
-  if (window?.isVisible()) {
-    window.hide()
-    hiddenAt = Date.now()
+  panel = null
+  if (window) {
+    closedAt = Date.now()
+    window.destroy()
   }
 }
 
@@ -59,38 +72,12 @@ function placePanel(window: BrowserWindow, icon: Rectangle): void {
   })
 }
 
-function registerHandlers(): void {
-  if (handlersRegistered) {
-    return
+export function resizeTrayPanel(height: number): void {
+  const window = livePanel()
+  contentHeight = Math.ceil(clamp(height, 1, MAX_CONTENT_HEIGHT))
+  if (window && anchor) {
+    placePanel(window, anchor)
   }
-  handlersRegistered = true
-  const fromPanel = (sender: Electron.WebContents): boolean => livePanel()?.webContents === sender
-  ipcMain.handle('trayPanel:snapshot', (event) =>
-    fromPanel(event.sender) ? (host?.readPanel?.() ?? null) : null
-  )
-  ipcMain.handle('trayPanel:action', (event, action: unknown) => {
-    const run =
-      action === 'open'
-        ? host?.onOpen
-        : action === 'settings'
-          ? host?.onOpenSettings
-          : action === 'quit'
-            ? host?.onQuit
-            : undefined
-    if (fromPanel(event.sender) && run) {
-      hidePanel()
-      safeMenuAction(run)()
-    }
-  })
-  ipcMain.handle('trayPanel:resize', (event, height: unknown) => {
-    const window = livePanel()
-    if (window && fromPanel(event.sender) && typeof height === 'number' && height > 0) {
-      contentHeight = Math.ceil(Math.min(height, MAX_CONTENT_HEIGHT))
-      if (anchor) {
-        placePanel(window, anchor)
-      }
-    }
-  })
 }
 
 function createPanel(): BrowserWindow {
@@ -109,7 +96,7 @@ function createPanel(): BrowserWindow {
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    // NSPanel floats over full-screen apps and takes key focus without raising Orca's other windows.
+    // A macOS panel takes key focus without activating Orca, so its other windows stay where they are.
     ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
     ...windowMaterialOptions(
       material,
@@ -134,16 +121,11 @@ function createPanel(): BrowserWindow {
     callback(false)
   )
   window.webContents.session.setPermissionCheckHandler(() => false)
-  window.on('blur', hidePanel)
+  window.on('blur', closeTrayPanel)
   window.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && input.key === 'Escape') {
       event.preventDefault()
-      hidePanel()
-    }
-  })
-  window.on('closed', () => {
-    if (panel === window) {
-      panel = null
+      closeTrayPanel()
     }
   })
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
@@ -164,32 +146,24 @@ export function toggleTrayPanel(icon: Rectangle | null, next: TrayPanelHost | nu
 
 function togglePanel(icon: Rectangle | null, next: TrayPanelHost): void {
   host = next
-  registerHandlers()
-  if (livePanel()?.isVisible()) {
-    hidePanel()
+  if (livePanel()) {
+    closeTrayPanel()
     return
   }
-  if (Date.now() - hiddenAt < REOPEN_GUARD_MS) {
+  if (Date.now() - closedAt < REOPEN_GUARD_MS) {
     return
   }
   const area = screen.getPrimaryDisplay().workArea
   anchor = icon ?? { x: area.x + area.width - WIDTH / 2, y: area.y - 1, width: 1, height: 1 }
-  const existing = livePanel()
-  const window = existing ?? createPanel()
+  const window = createPanel()
   panel = window
   placePanel(window, anchor)
   // Automated launches build and load the panel for CDP checks but never put it on screen.
-  if (isBackgroundLaunch()) {
-    return
+  if (!isBackgroundLaunch()) {
+    window.once('ready-to-show', () => {
+      if (panel === window) {
+        window.show()
+      }
+    })
   }
-  if (existing) {
-    window.show()
-  } else {
-    window.once('ready-to-show', () => window.show())
-  }
-}
-
-export function destroyTrayPanel(): void {
-  livePanel()?.destroy()
-  panel = null
 }
