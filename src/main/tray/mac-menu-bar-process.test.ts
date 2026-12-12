@@ -31,6 +31,7 @@ const snapshot: MenuBarSnapshot = {
   images: [{ scale: 1, png: 'aWNvbg==' }],
   template: true,
   tooltip: 'instance A',
+  title: '',
   menu: [
     { id: 'open', label: 'Open' },
     { id: 'quit', label: 'Quit' }

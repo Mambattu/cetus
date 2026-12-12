@@ -22,6 +22,7 @@ export class MacMenuBarTray {
   private destroyed = false
   private image: NativeImage
   private tooltip = ''
+  private title = ''
   private menu: TrayMenuItem[] = []
   private publishQueued = false
   // An unchanged image is encoded once, however many updates reuse it.
@@ -30,15 +31,17 @@ export class MacMenuBarTray {
   private readonly resume = (): void => this.owner.deadline.resume()
   // Liveness is checked only when the user comes back to Orca, never on a timer.
   private readonly probe = (): void => this.owner.probe()
+  private readonly panel: boolean
 
   constructor(
     image: NativeImage,
     callbacks: Pick<
       ConstructorParameters<typeof MacMenuBarProcess>[0],
-      'onCreated' | 'onOwnerChange' | 'onUnavailable'
+      'onCreated' | 'onOwnerChange' | 'onUnavailable' | 'onPanel'
     > = {}
   ) {
     this.image = image
+    this.panel = Boolean(callbacks.onPanel)
     this.owner = new MacMenuBarProcess({
       qa: process.env.ORCA_E2E_MENU_BAR === '1' && Boolean(process.env.ORCA_E2E_USER_DATA_DIR),
       executable: app.isPackaged ? undefined : process.env.ORCA_DEV_MENU_BAR_EXECUTABLE,
@@ -64,6 +67,10 @@ export class MacMenuBarTray {
   }
   setToolTip(tooltip: string): void {
     this.tooltip = tooltip
+    this.publish()
+  }
+  setTitle(title: string): void {
+    this.title = title
     this.publish()
   }
   setMenu(menu: TrayMenuItem[]): void {
@@ -119,7 +126,9 @@ export class MacMenuBarTray {
       images: this.encoded.images,
       template: image.isTemplateImage(),
       tooltip: this.tooltip,
-      menu: this.menu.map(({ click: _click, ...item }) => item)
+      title: this.title,
+      menu: this.menu.map(({ click: _click, ...item }) => item),
+      ...(this.panel ? { panel: true } : {})
     }
   }
 }

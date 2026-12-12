@@ -5,9 +5,15 @@ import { emitCmdJRowIndexJump } from '@/lib/workspace/search/palette/cmd-j-row-i
 import { getVisibleWorktreeShortcutTargets } from '@/components/sidebar/worktree-list/listing/visible-worktrees'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
+import { taskPageNavigationData } from '../../../../shared/tray/task-page-navigation'
 import { runBuiltInOrReplacement } from '@/lib/plugins/commands/plugin-command-replacements'
 import { useAppStore } from '../../store/index'
-import { showWorkspaceListThen } from '../../components/app-rail/app-rail-navigation'
+import {
+  navigateFromRail,
+  showListRailItem,
+  showWorkspaceListThen
+} from '../../components/app-rail/app-rail-navigation'
+import { isWorkspaceBoardOpen } from '@/components/sidebar/workspace-board/surface/workspace-board-open-state'
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
 import { toggleAgentDashboardFromShortcut } from './agent-dashboard-command'
 import { openNewWorkspaceFromShortcut } from './new-workspace-command'
@@ -38,15 +44,28 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
 
   if (window.api.ui.onOpenWorkspaceBoard) {
     unsubs.push(
-      window.api.ui.onOpenWorkspaceBoard(() => {
+      window.api.ui.onOpenWorkspaceBoard((options) => {
         const store = useAppStore.getState()
+        const toggleBoard = (): void => {
+          window.dispatchEvent(new CustomEvent(TOGGLE_WORKSPACE_BOARD_EVENT))
+        }
+        if (options?.openOnly) {
+          // Idempotent: the tray link must never close the board.
+          navigateFromRail(() => {
+            showListRailItem(useAppStore, 'workspaces')
+            if (
+              isWorkspaceBoardAvailable(useAppStore.getState().settings) &&
+              !isWorkspaceBoardOpen()
+            ) {
+              runBuiltInOrReplacement('workspace.openBoard', toggleBoard)
+            }
+          })
+          return
+        }
         if (store.activeView === 'settings' || !isWorkspaceBoardAvailable(store.settings)) {
           return
         }
         runBuiltInOrReplacement('workspace.openBoard', () => {
-          const toggleBoard = (): void => {
-            window.dispatchEvent(new CustomEvent(TOGGLE_WORKSPACE_BOARD_EVENT))
-          }
           if (showWorkspaceListThen(useAppStore, toggleBoard)) {
             return
           }
@@ -68,8 +87,15 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
   }
 
   unsubs.push(
-    window.api.ui.onOpenTasks(() => {
+    window.api.ui.onOpenTasks((navigation) => {
       const store = useAppStore.getState()
+      if (navigation) {
+        // A tray panel click names its target, so it opens from Settings and without a git project too.
+        runBuiltInOrReplacement('view.tasks', () =>
+          store.openTaskPage(taskPageNavigationData(navigation))
+        )
+        return
+      }
       if (store.activeView === 'settings' || !store.repos.some((repo) => isGitRepoKind(repo))) {
         return
       }
