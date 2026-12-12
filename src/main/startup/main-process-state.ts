@@ -76,7 +76,7 @@ export const mainProcessState = {
   pendingOpenSettings: createWebContentsTimedFlag(),
   // Why: a confirmed Quit Completely can open the window; its renderer pulls this one-shot on mount.
   pendingQuitAndStopAllSessions: createWebContentsTimedFlag(),
-  // A tray panel click that opened the window; its renderer pulls the click on mount.
+  // The last tray panel click; a renderer still starting up pulls it once its UI state is restored.
   pendingTrayPanelOpen: createWebContentsTimedFlag(),
   deepLinks: new DeepLinkState(),
   pluginInstallLinks: new PluginInstallLinkState(),

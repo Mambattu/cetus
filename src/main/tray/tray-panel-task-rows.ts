@@ -1,7 +1,7 @@
 import type { GitHubWorkItem } from '../../shared/github/work-items/work-item-types'
 import type { GitLabWorkItem } from '../../shared/gitlab/gitlab-types'
 import { normalizeExternalBrowserUrl } from '../../shared/browser/navigation/browser-url'
-import { JIRA_PRIORITY_ORDER } from '../../shared/jira/jira-priority-order'
+import { jiraPriorityRank } from '../../shared/jira/jira-priority-order'
 import type { JiraIssue } from '../../shared/jira/jira-types'
 import type { LinearIssue } from '../../shared/linear/issue-types'
 import type { LocalTask } from '../../shared/local-tasks/local-task-types'
@@ -69,9 +69,6 @@ const webPage = (url: string): TrayPanelTarget['external'] => {
   return normalized ? { kind: 'url', url: normalized } : null
 }
 
-// Jira's priority tiers by weight; custom schemes leave the rank unset.
-const JIRA_RANK: Record<number, number> = { 99: 1, 75: 2, 50: 3, 25: 4, 1: 5 }
-
 export function jiraTaskRow(issue: JiraIssue, now: Date): TrayTaskRow | null {
   const category = issue.status.categoryKey
   const bucket =
@@ -87,9 +84,9 @@ export function jiraTaskRow(issue: JiraIssue, now: Date): TrayTaskRow | null {
     {
       id: `jira:${issue.siteId ?? ''}:${issue.key}`,
       title: `${issue.key} ${issue.title}`,
-      detail: bucket === 'blocked' ? issue.status.name : null,
+      detail: null,
       source: 'jira',
-      priority: JIRA_RANK[JIRA_PRIORITY_ORDER[issue.priority?.name.toLowerCase() ?? '']]
+      priority: jiraPriorityRank(issue.priority?.name)
     },
     issue.updatedAt,
     {
@@ -127,7 +124,7 @@ export function linearTaskRow(issue: LinearIssue, now: Date): TrayTaskRow | null
   )
 }
 
-// The Tasks filters list open items only: open PRs are work in progress and open issues are waiting.
+// Only open items show: open PRs are work in progress and open issues are waiting; merged or closed ones are dropped.
 export function gitHubTaskRow(item: GitHubWorkItem): TrayTaskRow | null {
   const open = item.state === 'open' || item.state === 'draft'
   return row(

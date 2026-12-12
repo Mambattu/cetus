@@ -21,13 +21,10 @@ export type TrayPanelRun = TrayPanelItem & { done: number; total: number }
 
 export type TrayPanelWorkspace = TrayPanelItem & { needsPermission: boolean }
 
-/** Where an "N more" link opens: a Tasks source tab, or for `orca` the workspace board. */
-export type TrayPanelMoreTarget = TrayPanelSource
-
-/** A section capped for the panel; `more` counts the rows left out, by where they open. */
+/** A section capped for the panel; `more` counts the rows left out, by where they open (`orca`: the workspace board). */
 export type TrayPanelList<T = TrayPanelItem> = {
   items: T[]
-  more: { target: TrayPanelMoreTarget; count: number }[]
+  more: { target: TrayPanelSource; count: number }[]
 }
 
 /** A failed source leaves its sections empty (machine null) so the panel still shows the rest. */
@@ -51,4 +48,4 @@ export type TrayPanelSnapshot = {
 
 export type TrayPanelAction = 'open' | 'settings' | 'quit'
 
-export type TrayPanelOpenRequest = { id: string; external: boolean } | { more: TrayPanelMoreTarget }
+export type TrayPanelOpenRequest = { id: string; external: boolean } | { more: TrayPanelSource }

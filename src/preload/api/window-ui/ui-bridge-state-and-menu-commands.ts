@@ -4,6 +4,7 @@ import type { BrowserTabCreateRequest } from '../../../shared/browser/workspaces
 import { ipcRenderer } from 'electron'
 import type { PersistedUIState } from '../../../shared/orca-profiles/persisted-ui-state-types'
 import type { TaskPageNavigation } from '../../../shared/tray/task-page-navigation'
+import type { OpenOnlyOptions } from '../../../shared/ui-chrome/ui-chrome-types'
 import type { KeybindingActionId } from '../../../shared/keybindings/types'
 import type { PreloadApi } from '../../api-types'
 import type {
@@ -137,8 +138,8 @@ export const uiStateAndMenuCommandsApi = {
     ipcRenderer.on('ui:openNewWorkspace', listener)
     return () => ipcRenderer.removeListener('ui:openNewWorkspace', listener)
   },
-  onOpenWorkspaceBoard: (callback: (options?: { openOnly?: boolean }) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, options?: { openOnly?: boolean }) =>
+  onOpenWorkspaceBoard: (callback: (options?: OpenOnlyOptions) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, options?: OpenOnlyOptions) =>
       callback(options)
     ipcRenderer.on('ui:openWorkspaceBoard', listener)
     return () => ipcRenderer.removeListener('ui:openWorkspaceBoard', listener)

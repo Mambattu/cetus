@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react'
-import { CircleAlert, CircleCheck, CircleDashed, Hand, Workflow } from 'lucide-react'
+import { CircleAlert, CircleCheck, CircleDashed, Hand, Layers, Workflow } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
@@ -7,9 +7,9 @@ import { getSourceOptions } from '@/components/task-page/task-page-localized-opt
 import type {
   TrayPanelItem,
   TrayPanelList,
-  TrayPanelMoreTarget,
   TrayPanelOpenRequest,
-  TrayPanelSnapshot
+  TrayPanelSnapshot,
+  TrayPanelSource
 } from '../../../../shared/tray/tray-panel-types'
 import type { TaskProvider } from '../../../../shared/work-items/task-providers'
 
@@ -38,13 +38,16 @@ export function Note({
 function Row({
   item,
   icon,
+  detail,
   trailing
 }: {
   item: TrayPanelItem
   icon: ReactNode
+  detail?: string | null
   trailing?: string
 }): React.JSX.Element {
   const t = useTranslate()
+  const detailLine = detail ?? item.detail
   const source = item.source === 'orca' ? undefined : sourceOption(item.source)
   const externalLabel =
     item.source === 'local'
@@ -67,9 +70,9 @@ function Row({
           <span className="block truncate" title={item.title}>
             {item.title}
           </span>
-          {item.detail ? (
-            <span className="block truncate text-xs text-muted-foreground" title={item.detail}>
-              {item.detail}
+          {detailLine ? (
+            <span className="block truncate text-xs text-muted-foreground" title={detailLine}>
+              {detailLine}
             </span>
           ) : null}
           {source ? <span className="sr-only">{source.label}</span> : null}
@@ -104,7 +107,7 @@ function Row({
 /** The panel lists only the top of each section; each link opens where the rest are. */
 function More({ lists }: { lists: TrayPanelList<TrayPanelItem>[] }): React.JSX.Element | null {
   const t = useTranslate()
-  const counts = new Map<TrayPanelMoreTarget, number>()
+  const counts = new Map<TrayPanelSource, number>()
   for (const list of lists) {
     for (const { target, count } of list.more) {
       counts.set(target, (counts.get(target) ?? 0) + count)
@@ -148,7 +151,7 @@ export function ActiveNow({ snapshot }: { snapshot: TrayPanelSnapshot }): React.
           <Row
             key={w.id}
             item={w}
-            icon={w.needsPermission ? <Hand /> : <CircleDashed />}
+            icon={w.needsPermission ? <Hand /> : <Layers />}
             trailing={
               w.needsPermission ? t('tray.panel.needsPermission', 'Needs permission') : undefined
             }
@@ -171,7 +174,13 @@ export function ActiveNow({ snapshot }: { snapshot: TrayPanelSnapshot }): React.
             key={item.id}
             item={item}
             icon={item.blocked ? <CircleAlert /> : <CircleDashed />}
-            trailing={item.blocked ? t('tray.panel.blocked', 'Blocked') : undefined}
+            detail={
+              item.blocked
+                ? item.detail
+                  ? t('tray.panel.blockedDetail', 'Blocked · {{detail}}', { detail: item.detail })
+                  : t('tray.panel.blocked', 'Blocked')
+                : undefined
+            }
           />
         ))}
       </ul>

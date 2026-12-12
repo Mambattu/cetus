@@ -2996,6 +2996,7 @@
       "runProgress_one": "{{done}}/{{count}} task",
       "runProgress_other": "{{done}}/{{count}} tasks",
       "blocked": "Blocked",
+      "blockedDetail": "Blocked · {{detail}}",
       "activeNow": "Active now",
       "doneToday": "Done today",
       "doneTodayEmpty": "Nothing finished yet today",

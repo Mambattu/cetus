@@ -10,7 +10,7 @@ import { runBuiltInOrReplacement } from '@/lib/plugins/commands/plugin-command-r
 import { useAppStore } from '../../store/index'
 import {
   navigateFromRail,
-  returnToTerminalView,
+  showListRailItem,
   showWorkspaceListThen
 } from '../../components/app-rail/app-rail-navigation'
 import { isWorkspaceBoardOpen } from '@/components/sidebar/workspace-board/surface/workspace-board-open-state'
@@ -50,10 +50,9 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
           window.dispatchEvent(new CustomEvent(TOGGLE_WORKSPACE_BOARD_EVENT))
         }
         if (options?.openOnly) {
-          // Lands on the workspace list from any view, with the board when there is one, never closing it.
+          // Idempotent: the tray link must never close the board.
           navigateFromRail(() => {
-            returnToTerminalView(useAppStore)
-            useAppStore.getState().setSidebarOpen(true)
+            showListRailItem(useAppStore, 'workspaces')
             if (
               isWorkspaceBoardAvailable(useAppStore.getState().settings) &&
               !isWorkspaceBoardOpen()
@@ -103,8 +102,6 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
       runBuiltInOrReplacement('view.tasks', () => store.openTaskPage())
     })
   )
-  // A tray panel click can open this window before the listeners above exist.
-  void window.api.ui.consumePendingTrayPanelOpen?.().catch(() => {})
 
   unsubs.push(
     window.api.ui.onJumpToWorktreeIndex((index) => {

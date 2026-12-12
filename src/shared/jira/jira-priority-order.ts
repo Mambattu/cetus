@@ -12,3 +12,13 @@ export const JIRA_PRIORITY_ORDER: Record<string, number> = {
   lowest: 1,
   trivial: 1
 }
+
+const JIRA_PRIORITY_WEIGHTS = [...new Set(Object.values(JIRA_PRIORITY_ORDER))].sort((a, b) => b - a)
+
+/** 1 (highest) to 5 for a standard Jira priority name; undefined for custom schemes. */
+export function jiraPriorityRank(name: string | undefined): number | undefined {
+  const key = name?.toLowerCase() ?? ''
+  return Object.hasOwn(JIRA_PRIORITY_ORDER, key)
+    ? JIRA_PRIORITY_WEIGHTS.indexOf(JIRA_PRIORITY_ORDER[key]) + 1
+    : undefined
+}

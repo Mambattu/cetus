@@ -87,9 +87,9 @@ export function showMainWindowFromTray(): void {
 
 /** Shows the main window and sends it a one-shot intent, also queued for a renderer that mounts later. */
 function sendOneShotToMainWindow(
-  channel: string,
+  send: (webContents: WebContents) => void,
   pending: ReturnType<typeof createWebContentsTimedFlag>,
-  durationMs: number
+  durationMs?: number
 ): boolean {
   if (isWindowRevealBlocked()) {
     return false
@@ -99,14 +99,19 @@ function sendOneShotToMainWindow(
   if (!targetWindow) {
     return false
   }
-  pending.mark(targetWindow.webContents.id, durationMs)
-  targetWindow.webContents.send(channel)
+  const { webContents } = targetWindow
+  pending.mark(webContents.id, durationMs, () => send(webContents))
+  send(webContents)
   return true
 }
 
 export function openSettingsFromSystemMenu(): void {
   if (
-    sendOneShotToMainWindow('ui:openSettings', state.pendingOpenSettings, Number.POSITIVE_INFINITY)
+    sendOneShotToMainWindow(
+      (webContents) => webContents.send('ui:openSettings'),
+      state.pendingOpenSettings,
+      Number.POSITIVE_INFINITY
+    )
   ) {
     recordCrashBreadcrumb('settings_opened')
   }
@@ -176,7 +181,7 @@ export function quitAndStopAllSessionsFromUserCommand(): void {
       if (
         confirmed &&
         !sendOneShotToMainWindow(
-          'ui:quitAndStopAllSessions',
+          (webContents) => webContents.send('ui:quitAndStopAllSessions'),
           state.pendingQuitAndStopAllSessions,
           QUIT_AND_STOP_ALL_SESSIONS_REQUEST_TTL_MS
         )
@@ -261,7 +266,7 @@ export function getSystemTrayOptions(): SystemTrayOptions | null {
     },
     onQuit: quitFromSystemTray,
     readStats,
-    ...trayPanelHostOptions(readStats, showMainWindowFromTray),
+    ...trayPanelHostOptions(readStats, sendOneShotToMainWindow),
     ...(state.isServeMode
       ? {}
       : { onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand })

@@ -2,9 +2,9 @@ import type { LocalTask } from '../../shared/local-tasks/local-task-types'
 import type {
   TrayPanelItem,
   TrayPanelList,
-  TrayPanelMoreTarget,
   TrayPanelRun,
   TrayPanelSnapshot,
+  TrayPanelSource,
   TrayPanelWorkspace
 } from '../../shared/tray/tray-panel-types'
 import type { TaskProvider } from '../../shared/work-items/task-providers'
@@ -52,7 +52,7 @@ function cap<T extends TrayPanelItem>(
   targets: Map<string, TrayPanelTarget>,
   limit = SECTION_LIMIT
 ): TrayPanelList<T> {
-  const counts = new Map<TrayPanelMoreTarget, number>()
+  const counts = new Map<TrayPanelSource, number>()
   for (const { item } of entries.slice(limit)) {
     counts.set(item.source, (counts.get(item.source) ?? 0) + 1)
   }

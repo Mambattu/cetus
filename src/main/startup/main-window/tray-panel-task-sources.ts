@@ -5,7 +5,6 @@ import { normalizeJiraQuickFilterState } from '../../../shared/jira/jira-quick-f
 import { isGitRepoKind } from '../../../shared/repository/repo-kind'
 import type { Repo } from '../../../shared/repository/repo-types'
 import { getGitHubLandingQuery } from '../../../shared/work-items/task-github-search'
-import { isTaskViewPresetId } from '../../../shared/work-items/task-preset-query'
 import { PER_REPO_FETCH_LIMIT } from '../../../shared/work-items/work-item-pagination'
 import {
   normalizeVisibleTaskProviders,
@@ -108,11 +107,10 @@ const readGitHub: SourceReader = async (store) => {
   if (!(await runPreflightCheck()).gh.authenticated) {
     return null
   }
-  const preset = store.getSettings().defaultTaskViewPreset
-  // With no saved or chosen filter the panel lists the user's own PRs, not every open PR.
+  // The query the GitHub Tasks tab opens with, so "N more in GitHub" lands on the rows it counts.
   const query = getGitHubLandingQuery(
     store.getUI().taskResumeState,
-    isTaskViewPresetId(preset) && preset !== 'all' ? preset : 'my-prs'
+    store.getSettings().defaultTaskViewPreset
   )
   return readRepos(taskRepos(store), async (repo) => {
     const result = await readGitHubRepoUnlessWslStopped(store, repo, () =>
@@ -158,8 +156,7 @@ const READERS: Record<RemoteSource, SourceReader> = {
   gitlab: readGitLab
 }
 
-// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: READERS is keyed by exactly RemoteSource.
-const REMOTE_SOURCES = Object.keys(READERS) as RemoteSource[]
+const REMOTE_SOURCES: RemoteSource[] = ['jira', 'linear', 'github', 'gitlab']
 
 function refresh(source: RemoteSource, store: Store, onUpdate: () => void): void {
   const previous = sources.get(source)

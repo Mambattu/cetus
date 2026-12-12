@@ -1,6 +1,7 @@
 import { shell } from 'electron'
 import type { TaskPageNavigation } from '../../../shared/tray/task-page-navigation'
 import type { TrayPanelOpenRequest } from '../../../shared/tray/tray-panel-types'
+import type { OpenOnlyOptions } from '../../../shared/ui-chrome/ui-chrome-types'
 import {
   buildWorktreeIdByTabId,
   worktreeIdForPaneKey
@@ -18,9 +19,6 @@ import { mainProcessState as state } from '../main-process-state'
 
 // Only rows the panel was last shown can be opened.
 let targets = new Map<string, TrayPanelTarget>()
-// A click that had to open the main window waits for its renderer to pull it.
-let pendingOpen: (() => void) | null = null
-const PENDING_OPEN_TTL_MS = 30_000
 
 const orchestrationDb = (): OrchestrationDb | null =>
   state.core.runtime?.getExistingOrchestrationDbForReceipts() ?? null
@@ -36,7 +34,7 @@ const openTasks = (navigation: TaskPageNavigation): void =>
   sendToTrustedUIRenderer('ui:openTasks', navigation)
 
 const openWorkspaceBoard = (): void =>
-  sendToTrustedUIRenderer('ui:openWorkspaceBoard', { openOnly: true })
+  sendToTrustedUIRenderer('ui:openWorkspaceBoard', { openOnly: true } satisfies OpenOnlyOptions)
 
 /** A Run shows in its coordinator's workspace; one whose coordinator is gone opens the board. */
 function openRun(runId: string): void {
@@ -74,18 +72,9 @@ function resolveOpen(request: TrayPanelOpenRequest): (() => void) | null {
   return orca ? () => openTasks(orca.navigation) : null
 }
 
-/** Runs a pending click for the renderer of the main window that click opened. */
-export function consumePendingTrayPanelOpen(webContentsId: number): void {
-  const open = pendingOpen
-  if (open && state.pendingTrayPanelOpen.matches(webContentsId, { consume: true })) {
-    pendingOpen = null
-    open()
-  }
-}
-
 export function trayPanelHostOptions(
   readStats: () => Promise<TrayMachineStats>,
-  showMainWindow: () => void
+  sendOneShotToMainWindow: (open: () => void, pending: typeof state.pendingTrayPanelOpen) => boolean
 ): Pick<SystemTrayOptions, 'readPanel' | 'onPanelOpen'> {
   return {
     readPanel: async () => {
@@ -110,17 +99,8 @@ export function trayPanelHostOptions(
         return
       }
       const open = resolveOpen(request)
-      if (!open) {
-        return
-      }
-      const hadWindow = Boolean(state.mainWindow && !state.mainWindow.isDestroyed())
-      showMainWindow()
-      const opened = state.mainWindow
-      if (hadWindow) {
-        open()
-      } else if (opened && !opened.isDestroyed()) {
-        pendingOpen = open
-        state.pendingTrayPanelOpen.mark(opened.webContents.id, PENDING_OPEN_TTL_MS)
+      if (open) {
+        sendOneShotToMainWindow(open, state.pendingTrayPanelOpen)
       }
     }
   }

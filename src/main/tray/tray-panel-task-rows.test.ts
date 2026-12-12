@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { jiraPriorityRank } from '../../shared/jira/jira-priority-order'
 import type { JiraIssue } from '../../shared/jira/jira-types'
 import { isSameLocalDay, jiraTaskRow } from './tray-panel-task-rows'
 
@@ -24,4 +25,9 @@ it('counts finished work only within the local calendar day it finished', () => 
   expect(jiraTaskRow(done(yesterday), now)).toBeNull()
   expect(isSameLocalDay('2026-12-11', now)).toBe(true)
   expect(isSameLocalDay('2026-12-10', now)).toBe(false)
+})
+
+it('ranks standard Jira priorities and leaves custom ones unranked', () => {
+  expect(jiraPriorityRank('Major')).toBe(2)
+  expect(jiraPriorityRank('P0')).toBeUndefined()
 })
