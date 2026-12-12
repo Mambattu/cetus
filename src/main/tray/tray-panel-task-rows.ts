@@ -84,7 +84,10 @@ export function jiraTaskRow(issue: JiraIssue, now: Date): TrayTaskRow | null {
     {
       id: `jira:${issue.siteId ?? ''}:${issue.key}`,
       title: `${issue.key} ${issue.title}`,
-      detail: null,
+      detail:
+        bucket === 'blocked' && !/^blocked$/i.test(issue.status.name.trim())
+          ? issue.status.name
+          : null,
       source: 'jira',
       priority: jiraPriorityRank(issue.priority?.name)
     },

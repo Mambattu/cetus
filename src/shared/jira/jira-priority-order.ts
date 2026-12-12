@@ -15,7 +15,7 @@ export const JIRA_PRIORITY_ORDER: Record<string, number> = {
 
 const JIRA_PRIORITY_WEIGHTS = [...new Set(Object.values(JIRA_PRIORITY_ORDER))].sort((a, b) => b - a)
 
-/** 1 (highest) to 5 for a standard Jira priority name; undefined for custom schemes. */
+/** 1-based rank of a standard Jira priority tier, highest first; undefined for custom schemes. */
 export function jiraPriorityRank(name: string | undefined): number | undefined {
   const key = name?.toLowerCase() ?? ''
   return Object.hasOwn(JIRA_PRIORITY_ORDER, key)

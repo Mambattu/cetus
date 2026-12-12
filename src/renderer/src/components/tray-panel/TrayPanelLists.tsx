@@ -38,16 +38,13 @@ export function Note({
 function Row({
   item,
   icon,
-  detail,
   trailing
 }: {
   item: TrayPanelItem
   icon: ReactNode
-  detail?: string | null
   trailing?: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const detailLine = detail ?? item.detail
   const source = item.source === 'orca' ? undefined : sourceOption(item.source)
   const externalLabel =
     item.source === 'local'
@@ -70,9 +67,9 @@ function Row({
           <span className="block truncate" title={item.title}>
             {item.title}
           </span>
-          {detailLine ? (
-            <span className="block truncate text-xs text-muted-foreground" title={detailLine}>
-              {detailLine}
+          {item.detail ? (
+            <span className="block truncate text-xs text-muted-foreground" title={item.detail}>
+              {item.detail}
             </span>
           ) : null}
           {source ? <span className="sr-only">{source.label}</span> : null}
@@ -169,20 +166,18 @@ export function ActiveNow({ snapshot }: { snapshot: TrayPanelSnapshot }): React.
             })}
           />
         ))}
-        {activeTasks.items.map((item) => (
-          <Row
-            key={item.id}
-            item={item}
-            icon={item.blocked ? <CircleAlert /> : <CircleDashed />}
-            detail={
-              item.blocked
-                ? item.detail
-                  ? t('tray.panel.blockedDetail', 'Blocked · {{detail}}', { detail: item.detail })
-                  : t('tray.panel.blocked', 'Blocked')
-                : undefined
-            }
-          />
-        ))}
+        {activeTasks.items.map((item) => {
+          const blocked = item.detail
+            ? t('tray.panel.blockedDetail', 'Blocked · {{detail}}', { detail: item.detail })
+            : t('tray.panel.blocked', 'Blocked')
+          return (
+            <Row
+              key={item.id}
+              item={item.blocked ? { ...item, detail: blocked } : item}
+              icon={item.blocked ? <CircleAlert /> : <CircleDashed />}
+            />
+          )
+        })}
       </ul>
       <More lists={lists} />
     </>

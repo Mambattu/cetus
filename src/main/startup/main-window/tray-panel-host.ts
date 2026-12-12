@@ -1,4 +1,4 @@
-import { shell } from 'electron'
+import { shell, type WebContents } from 'electron'
 import type { TaskPageNavigation } from '../../../shared/tray/task-page-navigation'
 import type { TrayPanelOpenRequest } from '../../../shared/tray/tray-panel-types'
 import type { OpenOnlyOptions } from '../../../shared/ui-chrome/ui-chrome-types'
@@ -16,6 +16,9 @@ import { readTrayPanelSnapshot } from '../../tray/tray-panel-snapshot'
 import type { TrayPanelTarget } from '../../tray/tray-panel-task-rows'
 import { notifyTrayPanelChanged } from '../../window/tray-panel-window'
 import { mainProcessState as state } from '../main-process-state'
+
+// Consumed at the end of startup hydration, which can outlast the timed flag's default.
+const PENDING_OPEN_MS = 60_000
 
 // Only rows the panel was last shown can be opened.
 let targets = new Map<string, TrayPanelTarget>()
@@ -74,7 +77,11 @@ function resolveOpen(request: TrayPanelOpenRequest): (() => void) | null {
 
 export function trayPanelHostOptions(
   readStats: () => Promise<TrayMachineStats>,
-  sendOneShotToMainWindow: (open: () => void, pending: typeof state.pendingTrayPanelOpen) => boolean
+  sendOneShotToMainWindow: (
+    send: (webContents: WebContents) => void,
+    pending: typeof state.pendingTrayPanelOpen,
+    durationMs?: number
+  ) => boolean
 ): Pick<SystemTrayOptions, 'readPanel' | 'onPanelOpen'> {
   return {
     readPanel: async () => {
@@ -100,7 +107,7 @@ export function trayPanelHostOptions(
       }
       const open = resolveOpen(request)
       if (open) {
-        sendOneShotToMainWindow(open, state.pendingTrayPanelOpen)
+        sendOneShotToMainWindow(open, state.pendingTrayPanelOpen, PENDING_OPEN_MS)
       }
     }
   }

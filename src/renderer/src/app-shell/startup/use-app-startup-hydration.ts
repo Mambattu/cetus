@@ -318,6 +318,9 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           reconnectPersistedTerminals: actions.reconnectPersistedTerminals,
           abortSignal: abortController.signal
         })
+        if (!cancelled) {
+          void window.api.ui.consumePendingTrayPanelOpen().catch(() => {})
+        }
       }
       void actions.initGitHubCache()
     })()
