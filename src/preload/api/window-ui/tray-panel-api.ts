@@ -1,3 +1,4 @@
+import type { TaskPageNavigation } from '../../../shared/tray/task-page-navigation'
 import type {
   TrayPanelAction,
   TrayPanelOpenRequest,
@@ -12,4 +13,11 @@ export type TrayPanelApi = {
   resize: (height: number) => Promise<void>
   /** Fires when main has fresher rows than the last snapshot. */
   onChanged: (callback: () => void) => () => void
+}
+
+/** Main window side: where a panel click opens. */
+export type TrayPanelUiApi = {
+  onOpenTasks: (callback: (navigation?: TaskPageNavigation) => void) => () => void
+  /** Replays a panel click that had to open this window. */
+  consumePendingTrayPanelOpen: () => Promise<void>
 }

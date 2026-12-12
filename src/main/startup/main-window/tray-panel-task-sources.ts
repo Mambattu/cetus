@@ -5,6 +5,7 @@ import { normalizeJiraQuickFilterState } from '../../../shared/jira/jira-quick-f
 import { isGitRepoKind } from '../../../shared/repository/repo-kind'
 import type { Repo } from '../../../shared/repository/repo-types'
 import { getGitHubLandingQuery } from '../../../shared/work-items/task-github-search'
+import { isTaskViewPresetId } from '../../../shared/work-items/task-preset-query'
 import { PER_REPO_FETCH_LIMIT } from '../../../shared/work-items/work-item-pagination'
 import {
   normalizeVisibleTaskProviders,
@@ -38,7 +39,6 @@ import {
 
 type RemoteSource = Exclude<TaskProvider, 'local'>
 
-const ITEM_LIMIT = PER_REPO_FETCH_LIMIT
 const REPO_CONCURRENCY = 4
 // Opening the panel refreshes at most this often; reopening it in between shows the cached rows.
 const REFRESH_AFTER_MS = 60_000
@@ -60,10 +60,11 @@ const readJira: SourceReader = async (store, now) => {
   const query = ui.taskResumeState?.jiraQuery?.trim()
   const { statuses } = normalizeJiraQuickFilterState(ui.jiraQuickFilterState)
   const issues = query
-    ? (await searchJiraIssuesByInput(query, (jql) => searchJiraIssues(jql, ITEM_LIMIT))).issues
+    ? (await searchJiraIssuesByInput(query, (jql) => searchJiraIssues(jql, PER_REPO_FETCH_LIMIT)))
+        .issues
     : await listJiraIssues(
         ui.taskResumeState?.jiraPreset ?? 'assigned',
-        ITEM_LIMIT,
+        PER_REPO_FETCH_LIMIT,
         undefined,
         false,
         statuses.length > 0 ? { statuses } : undefined
@@ -77,12 +78,12 @@ const readLinear: SourceReader = async (store, now) => {
   }
   const query = store.getUI().taskResumeState?.linearQuery?.trim()
   const issues = query
-    ? await searchLinearIssues(query, ITEM_LIMIT)
-    : (await listLinearIssues('all', ITEM_LIMIT)).items
+    ? await searchLinearIssues(query, PER_REPO_FETCH_LIMIT)
+    : (await listLinearIssues('all', PER_REPO_FETCH_LIMIT)).items
   return compact(issues.map((issue) => linearTaskRow(issue, now)))
 }
 
-/** The repos the Tasks page lists by default; remote-host repos are read by their own host. */
+/** The repos the Tasks page lists by default; remote-host repos are skipped. */
 function taskRepos(store: Store): Repo[] {
   const repos = store.getRepos().filter((repo) => isGitRepoKind(repo) && isRepoOnCatalogHost(repo))
   const chosen = store.getSettings().defaultRepoSelection
@@ -103,19 +104,21 @@ async function readRepos(
   return results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
 }
 
-const readGitHub: SourceReader = async (store, now) => {
+const readGitHub: SourceReader = async (store) => {
   if (!(await runPreflightCheck()).gh.authenticated) {
     return null
   }
+  const preset = store.getSettings().defaultTaskViewPreset
+  // With no saved or chosen filter the panel lists the user's own PRs, not every open PR.
   const query = getGitHubLandingQuery(
     store.getUI().taskResumeState,
-    store.getSettings().defaultTaskViewPreset
+    isTaskViewPresetId(preset) && preset !== 'all' ? preset : 'my-prs'
   )
   return readRepos(taskRepos(store), async (repo) => {
     const result = await readGitHubRepoUnlessWslStopped(store, repo, () =>
       listGitHubWorkItems(
         repo.path,
-        ITEM_LIMIT,
+        PER_REPO_FETCH_LIMIT,
         query,
         1,
         repo.issueSourcePreference,
@@ -124,12 +127,12 @@ const readGitHub: SourceReader = async (store, now) => {
         ...getGitHubLocalGitOptionArgs(store, repo)
       )
     )
-    return compact(result.items.map((item) => gitHubTaskRow({ ...item, repoId: repo.id }, now)))
+    return compact(result.items.map((item) => gitHubTaskRow({ ...item, repoId: repo.id })))
   })
 }
 
 // The GitLab tab keeps no saved filter; it opens on open items.
-const readGitLab: SourceReader = async (store, now) => {
+const readGitLab: SourceReader = async (store) => {
   if (!(await runPreflightCheck()).glab?.authenticated) {
     return null
   }
@@ -138,17 +141,15 @@ const readGitLab: SourceReader = async (store, now) => {
       repo.path,
       'opened',
       1,
-      ITEM_LIMIT,
+      PER_REPO_FETCH_LIMIT,
       repo.issueSourcePreference,
       undefined,
       repoConnectionId(repo),
       ...localGitOptionArgs(store, repo)
     )
-    return compact(result.items.map((item) => gitLabTaskRow({ ...item, repoId: repo.id }, now)))
+    return compact(result.items.map((item) => gitLabTaskRow({ ...item, repoId: repo.id })))
   })
 }
-
-const REMOTE_SOURCES: RemoteSource[] = ['jira', 'linear', 'github', 'gitlab']
 
 const READERS: Record<RemoteSource, SourceReader> = {
   jira: readJira,
@@ -156,6 +157,9 @@ const READERS: Record<RemoteSource, SourceReader> = {
   github: readGitHub,
   gitlab: readGitLab
 }
+
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: READERS is keyed by exactly RemoteSource.
+const REMOTE_SOURCES = Object.keys(READERS) as RemoteSource[]
 
 function refresh(source: RemoteSource, store: Store, onUpdate: () => void): void {
   const previous = sources.get(source)
@@ -175,7 +179,7 @@ function refresh(source: RemoteSource, store: Store, onUpdate: () => void): void
     })
     .catch((error: unknown) => {
       console.warn(`[system-tray] ${source} tasks unavailable`, error)
-      sources.set(source, { ...state, rows: [], failed: true, reading: false })
+      sources.set(source, { ...state, failed: true, reading: false })
     })
     .finally(onUpdate)
 }

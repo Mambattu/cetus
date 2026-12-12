@@ -18,6 +18,9 @@ import { mainProcessState as state } from '../main-process-state'
 
 // Only rows the panel was last shown can be opened.
 let targets = new Map<string, TrayPanelTarget>()
+// A click that had to open the main window waits for its renderer to pull it.
+let pendingOpen: (() => void) | null = null
+const PENDING_OPEN_TTL_MS = 30_000
 
 const orchestrationDb = (): OrchestrationDb | null =>
   state.core.runtime?.getExistingOrchestrationDbForReceipts() ?? null
@@ -32,7 +35,8 @@ function activateWorktree(worktreeId: string): void {
 const openTasks = (navigation: TaskPageNavigation): void =>
   sendToTrustedUIRenderer('ui:openTasks', navigation)
 
-const openWorkspaceBoard = (): void => sendToTrustedUIRenderer('ui:openWorkspaceBoard', undefined)
+const openWorkspaceBoard = (): void =>
+  sendToTrustedUIRenderer('ui:openWorkspaceBoard', { openOnly: true })
 
 /** A Run shows in its coordinator's workspace; one whose coordinator is gone opens the board. */
 function openRun(runId: string): void {
@@ -47,35 +51,35 @@ function openRun(runId: string): void {
   }
 }
 
-function openExternal(external: string): void {
-  if (/^https?:\/\//i.test(external)) {
-    void shell.openExternal(external)
+function openExternal(external: NonNullable<TrayPanelTarget['external']>): void {
+  if (external.kind === 'url') {
+    void shell.openExternal(external.url)
   } else {
-    void shell.openPath(external)
+    void shell.openPath(external.path)
   }
 }
 
-/** The main window must already be revealed: a renderer that is still mounting misses the message. */
-function openTarget(request: TrayPanelOpenRequest): void {
+function resolveOpen(request: TrayPanelOpenRequest): (() => void) | null {
   if ('more' in request) {
-    if (request.more === 'workspaces') {
-      openWorkspaceBoard()
-    } else {
-      openTasks({ source: request.more })
-    }
-    return
+    const { more } = request
+    return more === 'orca' ? openWorkspaceBoard : () => openTasks({ source: more })
   }
-  const target = targets.get(request.id)
-  if (!target) {
-    return
+  const orca = targets.get(request.id)?.orca
+  if (orca?.kind === 'worktree') {
+    return () => activateWorktree(orca.worktreeId)
   }
-  const { orca } = target
-  if (orca.kind === 'worktree') {
-    activateWorktree(orca.worktreeId)
-  } else if (orca.kind === 'run') {
-    openRun(orca.runId)
-  } else {
-    openTasks(orca.navigation)
+  if (orca?.kind === 'run') {
+    return () => openRun(orca.runId)
+  }
+  return orca ? () => openTasks(orca.navigation) : null
+}
+
+/** Runs a pending click for the renderer of the main window that click opened. */
+export function consumePendingTrayPanelOpen(webContentsId: number): void {
+  const open = pendingOpen
+  if (open && state.pendingTrayPanelOpen.matches(webContentsId, { consume: true })) {
+    pendingOpen = null
+    open()
   }
 }
 
@@ -105,8 +109,19 @@ export function trayPanelHostOptions(
         openExternal(external)
         return
       }
+      const open = resolveOpen(request)
+      if (!open) {
+        return
+      }
+      const hadWindow = Boolean(state.mainWindow && !state.mainWindow.isDestroyed())
       showMainWindow()
-      openTarget(request)
+      const opened = state.mainWindow
+      if (hadWindow) {
+        open()
+      } else if (opened && !opened.isDestroyed()) {
+        pendingOpen = open
+        state.pendingTrayPanelOpen.mark(opened.webContents.id, PENDING_OPEN_TTL_MS)
+      }
     }
   }
 }

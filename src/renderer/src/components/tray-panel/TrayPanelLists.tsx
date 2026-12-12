@@ -15,20 +15,20 @@ import type { TaskProvider } from '../../../../shared/work-items/task-providers'
 
 const open = (request: TrayPanelOpenRequest): void => void window.api.trayPanel.open(request)
 
-const sourceOption = (
+export const sourceOption = (
   source: TaskProvider
 ): ReturnType<typeof getSourceOptions>[number] | undefined =>
   getSourceOptions().find((option) => option.id === source)
 
 export function Note({
   children,
-  alert
+  role
 }: {
   children: string
-  alert?: boolean
+  role?: 'alert' | 'status'
 }): React.JSX.Element {
   return (
-    <p role={alert ? 'alert' : undefined} className="py-1 text-[13px] text-muted-foreground">
+    <p role={role} className="py-1 text-[13px] text-muted-foreground">
       {children}
     </p>
   )
@@ -54,6 +54,7 @@ function Row({
     <li className="flex min-w-0 items-start gap-0.5">
       <button
         type="button"
+        aria-description={t('tray.panel.opensInOrca', 'Opens in Orca')}
         className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-md px-1 py-1 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         onClick={(event: MouseEvent) =>
           open({ id: item.id, external: event.shiftKey && item.hasExternal })
@@ -121,8 +122,8 @@ function More({ lists }: { lists: TrayPanelList<TrayPanelItem>[] }): React.JSX.E
           size="inlineText"
           onClick={() => open({ more: target })}
         >
-          {target === 'workspaces'
-            ? t('tray.panel.moreWorkspaces', '{{count}} more in workspaces', { count })
+          {target === 'orca'
+            ? t('tray.panel.moreInOrca', '{{count}} more in Orca', { count })
             : t('tray.panel.moreInSource', '{{count}} more in {{source}}', {
                 count,
                 source: sourceOption(target)?.label ?? target
@@ -140,7 +141,6 @@ export function ActiveNow({ snapshot }: { snapshot: TrayPanelSnapshot }): React.
   if (lists.every((list) => list.items.length === 0)) {
     return <Note>{t('tray.panel.activeEmpty', 'Nothing running')}</Note>
   }
-  const inProgress = t('tray.panel.inProgress', 'In progress')
   return (
     <>
       <ul>
@@ -150,7 +150,7 @@ export function ActiveNow({ snapshot }: { snapshot: TrayPanelSnapshot }): React.
             item={w}
             icon={w.needsPermission ? <Hand /> : <CircleDashed />}
             trailing={
-              w.needsPermission ? t('tray.panel.needsPermission', 'Needs permission') : inProgress
+              w.needsPermission ? t('tray.panel.needsPermission', 'Needs permission') : undefined
             }
           />
         ))}
@@ -171,7 +171,7 @@ export function ActiveNow({ snapshot }: { snapshot: TrayPanelSnapshot }): React.
             key={item.id}
             item={item}
             icon={item.blocked ? <CircleAlert /> : <CircleDashed />}
-            trailing={item.blocked ? t('tray.panel.blocked', 'Blocked') : inProgress}
+            trailing={item.blocked ? t('tray.panel.blocked', 'Blocked') : undefined}
           />
         ))}
       </ul>
@@ -203,9 +203,7 @@ export function ItemList({
             icon={
               done ? (
                 <CircleCheck />
-              ) : item.priority === undefined ? (
-                <CircleDashed />
-              ) : (
+              ) : item.priority === undefined ? null : (
                 <span className="text-2xs font-medium tabular-nums">
                   {t('tray.panel.priority', 'P{{priority}}', { priority: item.priority })}
                 </span>

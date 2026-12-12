@@ -1,5 +1,7 @@
 import type { GitHubWorkItem } from '../../shared/github/work-items/work-item-types'
 import type { GitLabWorkItem } from '../../shared/gitlab/gitlab-types'
+import { normalizeExternalBrowserUrl } from '../../shared/browser/navigation/browser-url'
+import { JIRA_PRIORITY_ORDER } from '../../shared/jira/jira-priority-order'
 import type { JiraIssue } from '../../shared/jira/jira-types'
 import type { LinearIssue } from '../../shared/linear/issue-types'
 import type { LocalTask } from '../../shared/local-tasks/local-task-types'
@@ -13,8 +15,7 @@ export type TrayPanelTarget = {
     | { kind: 'worktree'; worktreeId: string }
     | { kind: 'run'; runId: string }
     | { kind: 'tasks'; navigation: TaskPageNavigation }
-  /** A web URL or a local file path. */
-  external: string | null
+  external: { kind: 'url'; url: string } | { kind: 'file'; path: string } | null
 }
 
 export type TrayTaskBucket = 'active' | 'blocked' | 'done' | 'todo'
@@ -62,8 +63,14 @@ function row(
     : null
 }
 
-// Jira's default priority names; custom schemes leave the rank unset.
-const JIRA_PRIORITY: Record<string, number> = { highest: 1, high: 2, medium: 3, low: 4, lowest: 5 }
+// Provider pages open only as http(s); anything else drops the row's external link.
+const webPage = (url: string): TrayPanelTarget['external'] => {
+  const normalized = normalizeExternalBrowserUrl(url)
+  return normalized ? { kind: 'url', url: normalized } : null
+}
+
+// Jira's priority tiers by weight; custom schemes leave the rank unset.
+const JIRA_RANK: Record<number, number> = { 99: 1, 75: 2, 50: 3, 25: 4, 1: 5 }
 
 export function jiraTaskRow(issue: JiraIssue, now: Date): TrayTaskRow | null {
   const category = issue.status.categoryKey
@@ -82,10 +89,13 @@ export function jiraTaskRow(issue: JiraIssue, now: Date): TrayTaskRow | null {
       title: `${issue.key} ${issue.title}`,
       detail: bucket === 'blocked' ? issue.status.name : null,
       source: 'jira',
-      priority: JIRA_PRIORITY[issue.priority?.name.toLowerCase() ?? '']
+      priority: JIRA_RANK[JIRA_PRIORITY_ORDER[issue.priority?.name.toLowerCase() ?? '']]
     },
     issue.updatedAt,
-    { orca: { kind: 'tasks', navigation: { source: 'jira', item: issue } }, external: issue.url }
+    {
+      orca: { kind: 'tasks', navigation: { source: 'jira', item: issue } },
+      external: webPage(issue.url)
+    }
   )
 }
 
@@ -110,22 +120,18 @@ export function linearTaskRow(issue: LinearIssue, now: Date): TrayTaskRow | null
       priority: issue.priority > 0 ? issue.priority : undefined
     },
     issue.updatedAt,
-    { orca: { kind: 'tasks', navigation: { source: 'linear', item: issue } }, external: issue.url }
+    {
+      orca: { kind: 'tasks', navigation: { source: 'linear', item: issue } },
+      external: webPage(issue.url)
+    }
   )
 }
 
-/** Open PRs are work in progress and open issues are waiting; merged PRs and closed issues are done. */
-export function gitHubTaskRow(item: GitHubWorkItem, now: Date): TrayTaskRow | null {
+// The Tasks filters list open items only: open PRs are work in progress and open issues are waiting.
+export function gitHubTaskRow(item: GitHubWorkItem): TrayTaskRow | null {
   const open = item.state === 'open' || item.state === 'draft'
-  const bucket = open
-    ? item.type === 'pr'
-      ? 'active'
-      : 'todo'
-    : item.state === 'merged' || item.type === 'issue'
-      ? finished(item.updatedAt, now)
-      : null
   return row(
-    bucket,
+    open ? (item.type === 'pr' ? 'active' : 'todo') : null,
     {
       id: `github:${item.repoId}:${item.type}:${item.number}`,
       title: `#${item.number} ${item.title}`,
@@ -133,21 +139,14 @@ export function gitHubTaskRow(item: GitHubWorkItem, now: Date): TrayTaskRow | nu
       source: 'github'
     },
     item.updatedAt,
-    { orca: { kind: 'tasks', navigation: { source: 'github', item } }, external: item.url }
+    { orca: { kind: 'tasks', navigation: { source: 'github', item } }, external: webPage(item.url) }
   )
 }
 
-export function gitLabTaskRow(item: GitLabWorkItem, now: Date): TrayTaskRow | null {
+export function gitLabTaskRow(item: GitLabWorkItem): TrayTaskRow | null {
   const open = item.state === 'opened' || item.state === 'draft' || item.state === 'locked'
-  const bucket = open
-    ? item.type === 'mr'
-      ? 'active'
-      : 'todo'
-    : item.state === 'merged' || item.type === 'issue'
-      ? finished(item.updatedAt, now)
-      : null
   return row(
-    bucket,
+    open ? (item.type === 'mr' ? 'active' : 'todo') : null,
     {
       id: `gitlab:${item.repoId}:${item.type}:${item.number}`,
       title: `${item.type === 'mr' ? '!' : '#'}${item.number} ${item.title}`,
@@ -155,7 +154,7 @@ export function gitLabTaskRow(item: GitLabWorkItem, now: Date): TrayTaskRow | nu
       source: 'gitlab'
     },
     item.updatedAt,
-    { orca: { kind: 'tasks', navigation: { source: 'gitlab', item } }, external: item.url }
+    { orca: { kind: 'tasks', navigation: { source: 'gitlab', item } }, external: webPage(item.url) }
   )
 }
 
@@ -176,6 +175,9 @@ export function localTaskRow(task: LocalTask, now: Date): TrayTaskRow | null {
       priority: task.priority
     },
     task.updatedAt,
-    { orca: { kind: 'tasks', navigation: { source: 'local' } }, external: task.filePath }
+    {
+      orca: { kind: 'tasks', navigation: { source: 'local' } },
+      external: { kind: 'file', path: task.filePath }
+    }
   )
 }

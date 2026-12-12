@@ -3,6 +3,7 @@ import type { BotDeepLinkOutcome } from '../../../shared/bot-deep-link'
 import type { BrowserTabCreateRequest } from '../../../shared/browser/workspaces/browser-tab-create-request'
 import { ipcRenderer } from 'electron'
 import type { PersistedUIState } from '../../../shared/orca-profiles/persisted-ui-state-types'
+import type { TaskPageNavigation } from '../../../shared/tray/task-page-navigation'
 import type { KeybindingActionId } from '../../../shared/keybindings/types'
 import type { PreloadApi } from '../../api-types'
 import type {
@@ -32,6 +33,8 @@ export const uiStateAndMenuCommandsApi = {
   },
   consumePendingOpenSettings: (): Promise<boolean> =>
     ipcRenderer.invoke('ui:consumePendingOpenSettings'),
+  consumePendingTrayPanelOpen: (): Promise<void> =>
+    ipcRenderer.invoke('ui:consumePendingTrayPanelOpen'),
   onQuitAndStopAllSessions: (callback: () => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent) => callback()
     ipcRenderer.on('ui:quitAndStopAllSessions', listener)
@@ -134,13 +137,14 @@ export const uiStateAndMenuCommandsApi = {
     ipcRenderer.on('ui:openNewWorkspace', listener)
     return () => ipcRenderer.removeListener('ui:openNewWorkspace', listener)
   },
-  onOpenWorkspaceBoard: (callback: () => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent) => callback()
+  onOpenWorkspaceBoard: (callback: (options?: { openOnly?: boolean }) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, options?: { openOnly?: boolean }) =>
+      callback(options)
     ipcRenderer.on('ui:openWorkspaceBoard', listener)
     return () => ipcRenderer.removeListener('ui:openWorkspaceBoard', listener)
   },
-  onOpenTasks: (callback: (navigation?: unknown) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, navigation?: unknown) =>
+  onOpenTasks: (callback: (navigation?: TaskPageNavigation) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, navigation?: TaskPageNavigation) =>
       callback(navigation)
     ipcRenderer.on('ui:openTasks', listener)
     return () => ipcRenderer.removeListener('ui:openTasks', listener)

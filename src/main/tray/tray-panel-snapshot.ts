@@ -21,6 +21,8 @@ import {
 // Runs created within the window count as active while they have open tasks; older ones are abandoned.
 const ACTIVE_RUN_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 const RUN_PAGE = 50
+// Bounds the main-thread scan on a machine that starts many Runs a week.
+const RUN_SCAN_LIMIT = 500
 const SECTION_LIMIT = 5
 const DONE_LIMIT = 8
 // Bounds the "N more" count for busy days; specs are never read.
@@ -45,9 +47,6 @@ export type TrayPanelRead = {
   targets: Map<string, TrayPanelTarget>
 }
 
-const moreTarget = (item: TrayPanelItem): TrayPanelMoreTarget =>
-  item.source === 'orca' ? 'workspaces' : item.source
-
 function cap<T extends TrayPanelItem>(
   entries: Entry<T>[],
   targets: Map<string, TrayPanelTarget>,
@@ -55,8 +54,7 @@ function cap<T extends TrayPanelItem>(
 ): TrayPanelList<T> {
   const counts = new Map<TrayPanelMoreTarget, number>()
   for (const { item } of entries.slice(limit)) {
-    const target = moreTarget(item)
-    counts.set(target, (counts.get(target) ?? 0) + 1)
+    counts.set(item.source, (counts.get(item.source) ?? 0) + 1)
   }
   const shown = entries.slice(0, limit)
   for (const { item, target } of shown) {
@@ -73,7 +71,7 @@ const runTarget = (runId: string): TrayPanelTarget => ({
   external: null
 })
 
-/** Newest first, stopping at the first page that reaches past the age window. */
+/** Newest first, stopping at the first page that reaches past the age window or the scan limit. */
 function listRecentRuns(
   db: OrchestrationDb,
   oldest: number
@@ -85,7 +83,7 @@ function listRecentRuns(
     const inWindow = page.runs.filter((run) => Date.parse(run.created_at) >= oldest)
     recent.push(...inWindow)
     cursor = inWindow.length === page.runs.length ? (page.nextCursor ?? undefined) : undefined
-  } while (cursor)
+  } while (cursor && recent.length < RUN_SCAN_LIMIT)
   return recent
 }
 
@@ -174,9 +172,11 @@ export async function readTrayPanelSnapshot(
   const runs = orchestration.status === 'fulfilled' ? orchestration.value : null
   const remote = sources.readTaskSources()
   const rows = [
-    ...(local.status === 'fulfilled' ? local.value : []).map((task) => localTaskRow(task, now)),
+    ...(local.status === 'fulfilled' ? local.value : [])
+      .map((task) => localTaskRow(task, now))
+      .filter((row): row is TrayTaskRow => row !== null),
     ...remote.rows
-  ].filter((row): row is TrayTaskRow => row !== null)
+  ]
   const inBucket = (bucket: TrayTaskRow['bucket']): TrayTaskRow[] =>
     rows.filter((row) => row.bucket === bucket).sort(newestFirst)
   const targets = new Map<string, TrayPanelTarget>()
@@ -185,7 +185,7 @@ export async function readTrayPanelSnapshot(
       machine,
       busyWorkspaces: cap(busyWorkspaces(workspaces).map(workspaceEntry), targets),
       activeRuns: cap(runs?.activeRuns ?? [], targets),
-      activeTasks: cap([...inBucket('active'), ...inBucket('blocked')], targets),
+      activeTasks: cap([...inBucket('blocked'), ...inBucket('active')], targets),
       doneToday: cap([...(runs?.doneToday ?? []), ...inBucket('done')], targets, DONE_LIMIT),
       backlog: cap(
         inBucket('todo').sort((a, b) => rank(a) - rank(b)),

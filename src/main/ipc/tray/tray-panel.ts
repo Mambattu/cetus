@@ -21,7 +21,7 @@ function readOpenRequest(value: unknown): TrayPanelOpenRequest | null {
   }
   if ('more' in value) {
     const more = value.more
-    return more === 'workspaces' || isTaskProvider(more) ? { more } : null
+    return more === 'orca' || isTaskProvider(more) ? { more } : null
   }
   return 'id' in value && typeof value.id === 'string'
     ? { id: value.id, external: 'external' in value && value.external === true }

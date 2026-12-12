@@ -201,6 +201,7 @@ export function createWebUiApi(): WebUiApi {
     onOpenSettings: () => noopUnsubscribe,
     // Why: the web client has no native tray/menu bar, so it never queues an open-settings or quit request.
     consumePendingOpenSettings: () => Promise.resolve(false),
+    consumePendingTrayPanelOpen: () => Promise.resolve(),
     onQuitAndStopAllSessions: () => noopUnsubscribe,
     consumePendingQuitAndStopAllSessions: () => Promise.resolve(false),
     ...WEB_PENDING_LINK_API,

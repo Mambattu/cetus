@@ -12,7 +12,7 @@ export type TrayPanelItem = {
   source: TrayPanelSource
   /** Shift-click opens the web page or file the item came from. */
   hasExternal: boolean
-  /** 1 (highest) to 5; set on backlog rows whose source ranks them. */
+  /** 1 (highest) to 5 when the source ranks it. */
   priority?: number
   blocked?: boolean
 }
@@ -21,8 +21,8 @@ export type TrayPanelRun = TrayPanelItem & { done: number; total: number }
 
 export type TrayPanelWorkspace = TrayPanelItem & { needsPermission: boolean }
 
-/** Where an "N more" link opens: a Tasks source tab, or the workspace board for workspaces and Runs. */
-export type TrayPanelMoreTarget = TaskProvider | 'workspaces'
+/** Where an "N more" link opens: a Tasks source tab, or for `orca` the workspace board. */
+export type TrayPanelMoreTarget = TrayPanelSource
 
 /** A section capped for the panel; `more` counts the rows left out, by where they open. */
 export type TrayPanelList<T = TrayPanelItem> = {

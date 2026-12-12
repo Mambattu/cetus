@@ -3,11 +3,10 @@ import { Cpu, HardDrive, MemoryStick, Power, Settings, type LucideIcon } from 'l
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import type { TrayPanelAction, TrayPanelSnapshot } from '../../../../shared/tray/tray-panel-types'
-import { getSourceOptions } from '@/components/task-page/task-page-localized-options'
-import { ActiveNow, ItemList, Note } from './TrayPanelLists'
+import { ActiveNow, ItemList, Note, sourceOption } from './TrayPanelLists'
 
 const REFRESH_MS = 15_000
 const gb = (bytes: number): number => Math.round(bytes / 1e9)
@@ -151,6 +150,7 @@ function Footer(): React.JSX.Element {
 
 export function TrayPanel(): React.JSX.Element {
   const t = useTranslate()
+  const locale = useIntlLocale()
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const content = useRef<HTMLDivElement>(null)
 
@@ -214,13 +214,11 @@ export function TrayPanel(): React.JSX.Element {
             </Module>
             {snapshot.failedSources.length > 0 ? (
               <div className="px-3">
-                <Note>
+                <Note role="status">
                   {t('tray.panel.sourcesFailed', 'Could not refresh {{sources}}', {
-                    sources: snapshot.failedSources
-                      .map(
-                        (id) => getSourceOptions().find((option) => option.id === id)?.label ?? id
-                      )
-                      .join(', ')
+                    sources: new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+                      snapshot.failedSources.map((id) => sourceOption(id)?.label ?? id)
+                    )
                   })}
                 </Note>
               </div>
@@ -229,7 +227,7 @@ export function TrayPanel(): React.JSX.Element {
         ) : (
           <Module>
             {load.status === 'error' ? (
-              <Note alert>{t('tray.panel.loadFailed', 'Could not load Orca status')}</Note>
+              <Note role="alert">{t('tray.panel.loadFailed', 'Could not load Orca status')}</Note>
             ) : (
               <Note>{t('tray.panel.loading', 'Loading…')}</Note>
             )}
