@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   retry:
-    if: github.repository == 'Mambattu/orca' && github.event.workflow_run.conclusion == 'failure'
+    if: github.repository == 'Mambattu/cetus' && github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:

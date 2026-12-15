@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   bump-cask:
-    if: github.repository == 'Mambattu/orca'
+    if: github.repository == 'Mambattu/cetus'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
