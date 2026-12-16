@@ -16,7 +16,7 @@ concurrency:
 jobs:
   land:
     if: >-
-      github.repository == 'Mambattu/orca'
+      github.repository == 'Mambattu/cetus'
       && github.event.review.state == 'approved'
       && github.event.pull_request.base.ref == 'main'
       && startsWith(github.event.pull_request.head.ref, 'sync/v')

@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   sync:
-    if: github.repository == 'Mambattu/orca'
+    if: github.repository == 'Mambattu/cetus'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

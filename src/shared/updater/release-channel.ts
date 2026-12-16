@@ -13,7 +13,7 @@ export const RELEASE_CHANNEL_LABELS: Readonly<Record<ReleaseChannel, string>> = 
 
 export const MAIN_RELEASE_REPO = 'stablyai/orca'
 /** Fork builds update only from the fork's own releases; MAIN_RELEASE_REPO still serves upstream data feeds. */
-export const APP_UPDATE_REPO = 'Mambattu/orca'
+export const APP_UPDATE_REPO = 'Mambattu/cetus'
 
 /** The dev channels, each published to its own repo rather than the main one. */
 const DEDICATED_REPO_CHANNELS = ['hourly', 'adhoc'] as const
