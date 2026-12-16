@@ -15,7 +15,7 @@ export const MAIN_RELEASE_REPO = 'stablyai/orca'
 /** Fork builds update only from the fork's own releases; MAIN_RELEASE_REPO still serves upstream data feeds. */
 export const APP_UPDATE_REPO = 'Mambattu/cetus'
 
-/** The dev channels, each published to its own repo rather than the main one. */
+/** Dev channels; everything else is stable or RC. */
 const DEDICATED_REPO_CHANNELS = ['hourly', 'adhoc'] as const
 
 export type DedicatedRepoChannel = (typeof DEDICATED_REPO_CHANNELS)[number]
@@ -31,8 +31,8 @@ export function isReleaseChannel(value: unknown): value is ReleaseChannel {
   return typeof value === 'string' && RELEASE_CHANNELS.includes(value as ReleaseChannel)
 }
 
-/** True for channels published outside the main repo. The updater reports these
- *  as a distinct source so a pinned dev build is never mistaken for a release. */
+/** True for the dev channels. The updater reports these as a distinct source so a pinned dev build
+ *  is never mistaken for a release. */
 export function hasDedicatedReleaseRepo(channel: ReleaseChannel): channel is DedicatedRepoChannel {
   return (DEDICATED_REPO_CHANNELS as readonly ReleaseChannel[]).includes(channel)
 }

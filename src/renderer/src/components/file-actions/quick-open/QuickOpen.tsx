@@ -107,7 +107,7 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
   })
 
   const folderListing = useQuickOpenFolderListing(
-    visible && absoluteQuery,
+    visible && absoluteQuery && !isSymbolMode && !isDeferredSymbolMode,
     activeWorktreeId,
     worktreePath,
     parsedTarget.pathQuery
@@ -377,7 +377,8 @@ function QuickOpenContent({ visible }: { visible: boolean }): React.JSX.Element 
             )
           })
         )}
-        {!isSymbolMode && (absoluteQuery ? folderListing.truncated : truncated && !loading && !loadError) ? (
+        {!isSymbolMode &&
+        (absoluteQuery ? folderListing.truncated : truncated && !loading && !loadError) ? (
           <div className="px-3 py-2 text-center text-xs text-muted-foreground">
             {t(
               'quickOpen.moreMatchesAvailable',

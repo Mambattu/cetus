@@ -2648,7 +2648,13 @@
       "title": "Release candidates",
       "description": "Get early builds before they ship to everyone. They may be less stable.",
       "teamLocked": "Set by your team",
-      "onReleaseCandidate": "You're on a release candidate. You'll move to stable when the next stable release ships."
+      "onReleaseCandidate": "You're on a release candidate. You'll move to stable when the next stable release ships.",
+      "keywordBeta": "beta",
+      "keywordPrerelease": "prerelease",
+      "keywordRc": "rc",
+      "keywordEarly": "early",
+      "keywordChannel": "channel",
+      "keywordExperimental": "experimental"
     },
     "cloudConsole": {
       "manageInBrowser": "Manage in browser",

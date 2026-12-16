@@ -15,7 +15,7 @@ orca local-tasks renew <id> --as <name> --json
 orca local-tasks update <id> --status done --json
 ```
 
-Claims are leases, so a crashed agent's task becomes claimable again. The workflow is documented in [`skill-guides/orca-cli/references/local-tasks.md`](../skill-guides/orca-cli/references/local-tasks.md), and bundled with the Orca CLI skill guide.
+Claims are leases, so a crashed agent's task becomes claimable again. The workflow is documented in [`src/cli/skills/guides/orca-cli/references/local-tasks.md`](../src/cli/skills/guides/orca-cli/references/local-tasks.md), and bundled with the Orca CLI skill guide.
 
 ### Own release channel
 

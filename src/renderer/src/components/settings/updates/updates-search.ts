@@ -62,6 +62,22 @@ export const getAutomaticUpdatesSearchEntry = createLocalizedCatalog((): Setting
   ]
 }))
 
+export const getReleaseCandidatesSearchEntry = createLocalizedCatalog((): SettingsSearchEntry => ({
+  title: translate('settings.releaseCandidates.title', 'Release candidates'),
+  description: translate(
+    'settings.releaseCandidates.description',
+    'Get early builds before they ship to everyone. They may be less stable.'
+  ),
+  keywords: [
+    ...translateSearchKeyword('settings.releaseCandidates.keywordBeta', 'beta'),
+    ...translateSearchKeyword('settings.releaseCandidates.keywordPrerelease', 'prerelease'),
+    ...translateSearchKeyword('settings.releaseCandidates.keywordRc', 'rc'),
+    ...translateSearchKeyword('settings.releaseCandidates.keywordEarly', 'early'),
+    ...translateSearchKeyword('settings.releaseCandidates.keywordChannel', 'channel'),
+    ...translateSearchKeyword('settings.releaseCandidates.keywordExperimental', 'experimental')
+  ]
+}))
+
 export const getUpdateDelaySearchEntry = createLocalizedCatalog((): SettingsSearchEntry => ({
   title: getUpdateDelayTitle(),
   description: getUpdateDelayDescription(),

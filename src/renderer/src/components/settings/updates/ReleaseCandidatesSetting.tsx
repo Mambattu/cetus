@@ -1,19 +1,22 @@
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { useTranslate } from '@/i18n/use-translate'
 import { getOrcaCloudTeamCapabilities } from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { getVersionChannel } from '../../../../../shared/updater/release-channel'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
+import { getReleaseCandidatesSearchEntry } from './updates-search'
 
 export function ReleaseCandidatesSetting({
   appVersion = null,
   forceVisible = false
 }: { appVersion?: string | null; forceVisible?: boolean } = {}): React.JSX.Element {
   const t = useTranslate()
-  const override = useAppStore((s) => s.releaseChannelOverride)
-  const setReleaseChannelOverride = useAppStore((s) => s.setReleaseChannelOverride)
-  const teamChannel = useAppStore(
-    (s) => getOrcaCloudTeamCapabilities(s.orcaProfileAuthStatus)?.teamPolicy?.updateChannel
+  const override = useAppStoreKey('releaseChannelOverride')
+  const setReleaseChannelOverride = appStoreActions.setReleaseChannelOverride
+  const teamChannel = useAppStoreKey(
+    'orcaProfileAuthStatus',
+    (status) => getOrcaCloudTeamCapabilities(status)?.teamPolicy?.updateChannel
   )
   const title = t('settings.releaseCandidates.title', 'Release candidates')
   const onRcBuild = appVersion !== null && getVersionChannel(appVersion) === 'rc'
@@ -33,7 +36,7 @@ export function ReleaseCandidatesSetting({
     <SearchableSetting
       title={title}
       description={description}
-      keywords={['beta', 'prerelease', 'rc', 'early', 'channel', 'experimental']}
+      keywords={getReleaseCandidatesSearchEntry().keywords}
       forceVisible={forceVisible}
     >
       <SettingsSwitchRow

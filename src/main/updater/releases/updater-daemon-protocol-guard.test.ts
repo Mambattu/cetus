@@ -13,7 +13,8 @@ vi.mock('../../network/http-client', () => ({
 
 const ORIGINAL_PLATFORM = process.platform
 const ORIGINAL_ARCH = process.arch
-const RELEASES = 'https://github.com/stablyai/orca/releases'
+const UPSTREAM_RELEASES = 'https://github.com/stablyai/orca/releases'
+const FORK_RELEASES = 'https://github.com/Mambattu/cetus/releases'
 const HOURLY = '1.4.281-hourly.202611281800'
 
 const LEGS = [
@@ -41,16 +42,16 @@ function serveReleases(releases: Release[], manifestName: string, latestStable: 
   const manifestUrls: string[] = []
   mainHttpFetchMock.mockImplementation((url: string) => {
     const respond = (status: number, body = '') => Promise.resolve(new Response(body, { status }))
-    if (url === `${RELEASES}.atom`) {
+    if (url === `${FORK_RELEASES}.atom`) {
       return respond(
         200,
         `<feed>${releases
-          .map(({ tag }) => `<entry><link href="${RELEASES}/tag/${tag}"/></entry>`)
+          .map(({ tag }) => `<entry><link href="${FORK_RELEASES}/tag/${tag}"/></entry>`)
           .join('')}</feed>`
       )
     }
     const release = releases.find(
-      ({ tag }) => url === `${RELEASES}/download/${tag}/${manifestName}`
+      ({ tag }) => url === `${FORK_RELEASES}/download/${tag}/${manifestName}`
     )
     if (release) {
       manifestUrls.push(url)
@@ -63,8 +64,8 @@ function serveReleases(releases: Release[], manifestName: string, latestStable: 
       abort: () => {},
       end: () => {
         queueMicrotask(() => {
-          if (url === `${RELEASES}/latest`) {
-            request.emit('redirect', 302, 'GET', `${RELEASES}/tag/${latestStable}`)
+          if (url === `${UPSTREAM_RELEASES}/latest`) {
+            request.emit('redirect', 302, 'GET', `${UPSTREAM_RELEASES}/tag/${latestStable}`)
           } else if (redirect === 'manual') {
             request.emit('redirect', 302, 'GET', 'https://objects.githubusercontent.com/asset')
           } else {
