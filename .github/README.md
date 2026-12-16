@@ -19,7 +19,7 @@ Claims are leases, so a crashed agent's task becomes claimable again. The workfl
 
 ### Own release channel
 
-- Builds update from [Mambattu/orca releases](https://github.com/Mambattu/orca/releases), never from upstream binaries.
+- Builds update from [Mambattu/cetus releases](https://github.com/Mambattu/cetus/releases), never from upstream binaries.
 - A fork release is cut for each new upstream stable tag, rebased onto it with the fork's commits carried on top.
 - macOS builds are signed with the Mambattu team identity.
 
@@ -31,7 +31,7 @@ macOS via Homebrew:
 brew install --cask Mambattu/tap/orca
 ```
 
-Or download from the [releases page](https://github.com/Mambattu/orca/releases).
+Or download from the [releases page](https://github.com/Mambattu/cetus/releases).
 
 ## Staying in sync
 
