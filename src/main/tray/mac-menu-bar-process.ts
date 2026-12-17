@@ -203,7 +203,9 @@ export class MacMenuBarProcess {
             continue
           }
           generation.sequence = message.sequence
-          if (
+          if (message.action === 'panel') {
+            this.options.onPanel?.(message.bounds)
+          } else if (
             this.desired?.menu.some((item) => item.id === message.action && item.enabled !== false)
           ) {
             this.options.onAction(message.action)

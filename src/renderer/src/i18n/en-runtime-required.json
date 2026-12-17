@@ -4349,6 +4349,14 @@
       "count_other": "{{count}} running terminals"
     }
   },
+  "tray": {
+    "panel": {
+      "cpuLoad_one": "Load {{load}} on {{count}} core",
+      "cpuLoad_other": "Load {{load}} on {{count}} cores",
+      "runProgress_one": "{{done}}/{{count}} task",
+      "runProgress_other": "{{done}}/{{count}} tasks"
+    }
+  },
   "updates": {
     "failure": {
       "automaticInstallCheckpointFailed": "Orca could not save the current window before restarting. Try installing the update again.",

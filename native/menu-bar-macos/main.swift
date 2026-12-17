@@ -3,6 +3,7 @@ import ImageIO
 import Darwin
 
 private let frameLimit = 256 * 1024
+private let menuItemLimit = 16
 private let qaEnabled = CommandLine.arguments.contains("--qa")
 private let writer = DispatchQueue(label: "orca.menu-bar.output")
 private let outputSlots = DispatchSemaphore(value: 16)
@@ -38,7 +39,9 @@ private struct Snapshot: Decodable {
   let images: [ImageRepresentation]
   let template: Bool
   let tooltip: String
+  let title: String?
   let menu: [Item]
+  let panel: Bool?
 }
 private struct Command: Decodable {
   let type: String
@@ -50,6 +53,8 @@ private struct Command: Decodable {
 
 private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var statusItem: NSStatusItem?
+  // Panel mode leaves statusItem.menu unset so left click reaches clicked(_:).
+  private var installedMenu: NSMenu?
   private var sequence = 0
   private var pending: Command?
   private var tracking = false
@@ -84,7 +89,7 @@ private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     guard !tracking, let command = pending, let snapshot = command.snapshot, let id = command.id, id > 0 else { return }
     pending = nil
-    guard snapshot.menu.count <= 16, snapshot.images.count <= 2, !snapshot.images.isEmpty else { _exit(1) }
+    guard snapshot.menu.count <= menuItemLimit, snapshot.images.count <= 2, !snapshot.images.isEmpty else { _exit(1) }
     let image = NSImage(size: .zero)
     for representation in snapshot.images {
       guard [1.0, 2.0].contains(representation.scale),
@@ -121,7 +126,18 @@ private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if statusItem == nil { statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength) }
     statusItem?.button?.image = image
     statusItem?.button?.toolTip = snapshot.tooltip
-    statusItem?.menu = menu
+    statusItem?.button?.title = String((snapshot.title ?? "").prefix(16))
+    statusItem?.button?.imagePosition = .imageLeading
+    installedMenu = menu
+    if snapshot.panel == true {
+      statusItem?.menu = nil
+      statusItem?.button?.target = self
+      statusItem?.button?.action = #selector(clicked(_:))
+      statusItem?.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    } else {
+      statusItem?.button?.action = nil
+      statusItem?.menu = menu
+    }
     emit(["type": "applied", "id": id])
   }
 
@@ -143,6 +159,29 @@ private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
     emit(["type": "action", "sequence": sequence, "action": action])
   }
 
+  @objc private func clicked(_ sender: NSStatusBarButton) {
+    guard let statusItem, let window = sender.window else { return }
+    let event = NSApp.currentEvent
+    if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
+      // Attached only while it tracks, so the next left click still reaches this action.
+      statusItem.menu = installedMenu
+      sender.performClick(nil)
+      statusItem.menu = nil
+      return
+    }
+    // Lets Orca's panel take key focus under macOS 14 cooperative activation; unlike selected(_:),
+    // nothing is activated here, so Orca's main window stays where it is.
+    if #available(macOS 14.0, *), let parent = NSRunningApplication(processIdentifier: getppid()) {
+      NSApp.yieldActivation(to: parent)
+    }
+    // AppKit screens are bottom-left origin from the primary display; Electron's are top-left.
+    let frame = window.convertToScreen(sender.convert(sender.bounds, to: nil))
+    let top = NSScreen.screens.first?.frame.maxY ?? frame.maxY
+    sequence += 1
+    emit(["type": "action", "sequence": sequence, "action": "panel",
+      "bounds": ["x": frame.minX, "y": top - frame.maxY, "width": frame.width, "height": frame.height]])
+  }
+
   func menuWillOpen(_ menu: NSMenu) { tracking = true }
   func menuDidClose(_ menu: NSMenu) {
     tracking = false
@@ -152,7 +191,7 @@ private final class MenuBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func qa(_ command: Command) {
-    guard let menu = statusItem?.menu else { emit(["type": "qa", "error": "No installed menu"]); return }
+    guard let menu = installedMenu else { emit(["type": "qa", "error": "No installed menu"]); return }
     if command.operation == "invoke", let action = command.action,
       let index = menu.items.firstIndex(where: { ($0.representedObject as? String) == action && $0.isEnabled }) {
       invokingForQA = true

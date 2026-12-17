@@ -1,26 +1,12 @@
 import type { JiraListColumnId } from './jira-list-columns'
 import type { JiraIssue, JiraPriority } from '../../../../../../shared/jira/jira-types'
 import { compareNumericLocaleText } from '../../../../../../shared/i18n/locale-text-collators'
+import { JIRA_PRIORITY_ORDER } from '../../../../../../shared/jira/jira-priority-order'
 
 export type JiraIssueSortColumn = JiraListColumnId
 
 export type JiraIssueSortDirection = 'asc' | 'desc'
 export type JiraPrioritiesBySite = ReadonlyMap<string, readonly JiraPriority[]>
-
-// Why: Jira instances can use synonymous names for the same standard priority tier.
-export const JIRA_PRIORITY_ORDER: Record<string, number> = {
-  blocker: 99,
-  highest: 99,
-  critical: 99,
-  high: 75,
-  major: 75,
-  medium: 50,
-  normal: 50,
-  low: 25,
-  minor: 25,
-  lowest: 1,
-  trivial: 1
-}
 
 export function getJiraPriorityWeight(
   priorityName?: string,

@@ -54,6 +54,7 @@ vi.mock('./mac-menu-bar-tray', () => ({
     setImage = vi.fn()
     setToolTip = vi.fn()
     setMenu = vi.fn()
+    setTitle = vi.fn()
     isDestroyed = () => false
     destroy = () => Promise.resolve()
   }

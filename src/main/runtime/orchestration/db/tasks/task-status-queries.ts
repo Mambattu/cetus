@@ -75,3 +75,76 @@ export function listTaskIdsByStatus(this: OrchestrationDb, status: TaskStatus): 
       : []
   )
 }
+
+export type RunTaskProgress = { runId: string; total: number; completed: number; active: number }
+
+/** Per-Run task counts from the (run_id, status) index; `active` counts ready, dispatched and blocked tasks. */
+export function countRunTaskProgress(this: OrchestrationDb, runIds: string[]): RunTaskProgress[] {
+  if (runIds.length === 0) {
+    return []
+  }
+  const rows = this.db
+    .prepare(
+      `SELECT run_id AS runId, COUNT(*) AS total,
+         SUM(status = 'completed') AS completed,
+         SUM(status IN ('ready', 'dispatched', 'blocked')) AS active
+       FROM tasks WHERE run_id IN (${runIds.map(() => '?').join(', ')}) GROUP BY run_id`
+    )
+    .all(...runIds)
+  return rows.flatMap((row) =>
+    typeof row === 'object' &&
+    row !== null &&
+    'runId' in row &&
+    'total' in row &&
+    'completed' in row &&
+    'active' in row &&
+    typeof row.runId === 'string' &&
+    typeof row.total === 'number' &&
+    typeof row.completed === 'number' &&
+    typeof row.active === 'number'
+      ? [{ runId: row.runId, total: row.total, completed: row.completed, active: row.active }]
+      : []
+  )
+}
+
+export type CompletedTaskTitle = {
+  id: string
+  runId: string
+  title: string | null
+  completedAt: string | null
+}
+
+/** Completed tasks whose completed_at sorts at or after `since`, without loading specs. */
+export function listTasksCompletedSince(
+  this: OrchestrationDb,
+  since: string,
+  limit: number
+): CompletedTaskTitle[] {
+  const rows = this.db
+    .prepare(
+      `SELECT id, run_id AS runId, COALESCE(display_name, task_title) AS title,
+         completed_at AS completedAt
+       FROM tasks WHERE status = 'completed' AND completed_at >= ?
+       ORDER BY completed_at DESC LIMIT ?`
+    )
+    .all(since, limit)
+  return rows.flatMap((row) =>
+    typeof row === 'object' &&
+    row !== null &&
+    'id' in row &&
+    'runId' in row &&
+    'title' in row &&
+    'completedAt' in row &&
+    typeof row.id === 'string' &&
+    typeof row.runId === 'string'
+      ? [
+          {
+            id: row.id,
+            runId: row.runId,
+            title: typeof row.title === 'string' ? row.title : null,
+            completedAt: typeof row.completedAt === 'string' ? row.completedAt : null
+          }
+        ]
+      : []
+  )
+}

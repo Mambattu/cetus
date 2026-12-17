@@ -109,6 +109,12 @@ export function activateListRailItem(store: RailNavigationStore, item: ListRailI
     getState().toggleSidebar()
     return
   }
+  showListRailItem(store, item)
+}
+
+/** Returns to the list showing `item`'s body, never collapsing it. */
+export function showListRailItem(store: RailNavigationStore, item: ListRailItemId): void {
+  const { getState } = store
   returnToTerminalView(store)
   getState().setSidebarBody(listRailItemBody(item))
   if (!getState().sidebarOpen) {

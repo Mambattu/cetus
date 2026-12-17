@@ -7,9 +7,11 @@ import type { OrchestrationDb } from '../orchestration-db'
 import { transitionLifecycleWithDb } from '../lifecycle-transition'
 import { selectColumns, TASK_COLUMNS } from '../row-column-lists'
 import {
+  countRunTaskProgress,
   countTasksByStatus,
   countTasksWithStatus,
-  listTaskIdsByStatus
+  listTaskIdsByStatus,
+  listTasksCompletedSince
 } from './task-status-queries'
 
 export function createTask(
@@ -246,6 +248,8 @@ export type TaskStoreMethods = {
   countTasksByStatus: typeof countTasksByStatus
   countTasksWithStatus: typeof countTasksWithStatus
   listTaskIdsByStatus: typeof listTaskIdsByStatus
+  countRunTaskProgress: typeof countRunTaskProgress
+  listTasksCompletedSince: typeof listTasksCompletedSince
   listTasksWithDispatch: typeof listTasksWithDispatch
   promoteReadyTasks: typeof promoteReadyTasks
 }
@@ -258,6 +262,8 @@ export function attachTaskStore(ctor: { prototype: object }): void {
     countTasksByStatus,
     countTasksWithStatus,
     listTaskIdsByStatus,
+    countRunTaskProgress,
+    listTasksCompletedSince,
     listTasksWithDispatch,
     promoteReadyTasks
   })

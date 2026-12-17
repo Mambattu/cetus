@@ -288,6 +288,8 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           // Unlock writes only after all hydration/dependent steps succeed; never save partially restored state (#1158).
           actions.setHydrationSucceeded(true)
           actions.setTerminalStartupRestorationReady(true)
+          // A tray panel click that opened this window replays now, so restored UI state can't overwrite it.
+          void window.api.ui.consumePendingTrayPanelOpen().catch(() => {})
           void startupWorktreeRefresh.then((results) => {
             if (!cancelled) {
               finishStartupWorktreeHydration(results)
@@ -316,6 +318,9 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           reconnectPersistedTerminals: actions.reconnectPersistedTerminals,
           abortSignal: abortController.signal
         })
+        if (!cancelled) {
+          void window.api.ui.consumePendingTrayPanelOpen().catch(() => {})
+        }
       }
       void actions.initGitHubCache()
     })()

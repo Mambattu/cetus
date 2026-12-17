@@ -139,3 +139,6 @@ export type TopLevelView =
   | 'plugins'
   | 'artifacts'
   | 'mobile'
+
+/** Commands that toggle a surface; `openOnly` opens it and never closes it. */
+export type OpenOnlyOptions = { openOnly?: boolean }

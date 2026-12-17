@@ -28,6 +28,8 @@ import {
   safelyRevealWindow
 } from '../../window/activation/focus-existing-window'
 import { mainProcessState as state } from '../main-process-state'
+import { readTrayMachineStats } from '../../tray/tray-machine-stats'
+import { trayPanelHostOptions } from './tray-panel-host'
 import { quitTeardownStartGate } from '../quit/quit-teardown-start-gate'
 import { getDashboardPopoutWindow } from '../../window/dashboard-popout-window'
 import { getWorkspaceSpaceWindow } from '../../window/workspace-space-window'
@@ -85,9 +87,9 @@ export function showMainWindowFromTray(): void {
 
 /** Shows the main window and sends it a one-shot intent, also queued for a renderer that mounts later. */
 function sendOneShotToMainWindow(
-  channel: string,
+  send: (webContents: WebContents) => void,
   pending: ReturnType<typeof createWebContentsTimedFlag>,
-  durationMs: number
+  durationMs?: number
 ): boolean {
   if (isWindowRevealBlocked()) {
     return false
@@ -97,14 +99,19 @@ function sendOneShotToMainWindow(
   if (!targetWindow) {
     return false
   }
-  pending.mark(targetWindow.webContents.id, durationMs)
-  targetWindow.webContents.send(channel)
+  const { webContents } = targetWindow
+  pending.mark(webContents.id, durationMs, () => send(webContents))
+  send(webContents)
   return true
 }
 
 export function openSettingsFromSystemMenu(): void {
   if (
-    sendOneShotToMainWindow('ui:openSettings', state.pendingOpenSettings, Number.POSITIVE_INFINITY)
+    sendOneShotToMainWindow(
+      (webContents) => webContents.send('ui:openSettings'),
+      state.pendingOpenSettings,
+      Number.POSITIVE_INFINITY
+    )
   ) {
     recordCrashBreadcrumb('settings_opened')
   }
@@ -174,7 +181,7 @@ export function quitAndStopAllSessionsFromUserCommand(): void {
       if (
         confirmed &&
         !sendOneShotToMainWindow(
-          'ui:quitAndStopAllSessions',
+          (webContents) => webContents.send('ui:quitAndStopAllSessions'),
           state.pendingQuitAndStopAllSessions,
           QUIT_AND_STOP_ALL_SESSIONS_REQUEST_TTL_MS
         )
@@ -226,11 +233,23 @@ export function runUserInitiatedUpdateCheck(options?: UpdateCheckOptions): void 
     })
 }
 
+// Every worktree, so a busy agent is never paged out of the tray's count.
+const TRAY_WORKTREE_LIMIT = 10_000
+
 export function getSystemTrayOptions(): SystemTrayOptions | null {
   const store = state.store
   if (!store) {
     return null
   }
+  const readStats = (): ReturnType<typeof readTrayMachineStats> =>
+    readTrayMachineStats(
+      async () =>
+        (
+          await state.core.runtime?.getWorktreePs(TRAY_WORKTREE_LIMIT, true, false, undefined, {
+            includeSidebarHidden: true
+          })
+        )?.worktrees ?? []
+    )
   return {
     appIcon: store.getSettings().appIcon,
     isDevInstance: state.devInstanceIdentity?.isDev ?? false,
@@ -246,6 +265,8 @@ export function getSystemTrayOptions(): SystemTrayOptions | null {
       runUserInitiatedUpdateCheck()
     },
     onQuit: quitFromSystemTray,
+    readStats,
+    ...trayPanelHostOptions(readStats, sendOneShotToMainWindow),
     ...(state.isServeMode
       ? {}
       : { onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand })

@@ -23,6 +23,7 @@ import { setUnreadDockBadgeCount } from '../dock/unread-badge'
 import {
   destroySystemTray,
   inspectSystemTrayForQA,
+  toggleSystemTrayPanelForQA,
   rebuildSystemTrayMenu
 } from '../tray/system-tray'
 import { registerMacSymbolicHotkeysProbeHandler } from './keyboard/macos-symbolic-hotkeys-probe'
@@ -131,6 +132,9 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
         !('operation' in command)
       ) {
         throw new Error('Menu bar QA request unavailable')
+      }
+      if (command.operation === 'panel') {
+        return toggleSystemTrayPanelForQA()
       }
       if (command.operation === 'inspect' || command.operation === 'tracking') {
         return inspectSystemTrayForQA({ operation: command.operation })

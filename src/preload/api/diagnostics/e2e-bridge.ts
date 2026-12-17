@@ -4,6 +4,5 @@ import { ipcRenderer } from 'electron'
 
 export const e2eApi = {
   getConfig: () => preloadE2EConfig,
-  menuBar: (command: { operation: 'inspect' | 'invoke' | 'tracking'; action?: string }) =>
-    ipcRenderer.invoke('e2e:menuBar', command)
+  menuBar: (command) => ipcRenderer.invoke('e2e:menuBar', command)
 } satisfies PreloadApi['e2e']

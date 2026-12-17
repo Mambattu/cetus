@@ -89,7 +89,7 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
     return this.openOrchestrationDbHandle()
   }
 
-  /** Receipt-only access when the database already exists; starts no maintenance timers. */
+  /** Read-only access (receipts, status views like the tray panel) when the database already exists; starts no maintenance timers. */
   getExistingOrchestrationDbForReceipts(): OrchestrationDb | null {
     if (this.orchestrationDbClosedForQuit) {
       return null
